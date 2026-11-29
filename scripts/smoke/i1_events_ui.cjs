@@ -7,11 +7,7 @@ module.exports = async function verifyOrganizerEvents(page, base, root) {
   // Each date-time field is a date input plus a time input: "2030-11-10T08:00" fills both.
   const fillAt = async (p, label, value) => {
     await p.getByLabel(label + ' – ngày', {exact:true}).fill(value.slice(0, 10));
-    // Time is three selects: hour 01–12, minute in 5-minute steps, AM/PM.
-    const h = Number(value.slice(11, 13));
-    await p.getByLabel(label + ' – giờ', {exact:true}).selectOption(String(h % 12 || 12).padStart(2, '0'));
-    await p.getByLabel(label + ' – phút', {exact:true}).selectOption(value.slice(14, 16));
-    await p.getByLabel(label + ' – buổi', {exact:true}).selectOption(h < 12 ? 'AM' : 'PM');
+    await p.getByLabel(label + ' – giờ', {exact:true}).fill(value.slice(11, 16));
   };
   await page.getByRole('heading', {name:'Sự kiện quản lý', exact:true}).waitFor();
   await page.getByText('Chưa có sự kiện nào', {exact:true}).waitFor();
