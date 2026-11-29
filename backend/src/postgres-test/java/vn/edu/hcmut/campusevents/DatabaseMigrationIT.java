@@ -69,4 +69,22 @@ class DatabaseMigrationIT {
         jdbc.update("UPDATE campus.flyway_schema_history SET checksum=123 WHERE version='2'");
         assertThrows(Exception.class, () -> DatabaseMigrationConfig.migrate(flyway, false));
     }
+
+    @Test void legacyHigherYearsBecomeFourWithoutDuplicateRestrictions() throws Exception {
+        legacy();
+        jdbc.execute("""
+            INSERT INTO campus.departments(code,name) VALUES('TEST','Test');
+            INSERT INTO campus.users(full_name,email,password_hash,role,organization_unit_id)
+            VALUES('Organizer','test@example.test','hash','ORGANIZER',1);
+            INSERT INTO campus.student_profiles(user_id,student_code,department_id,study_year) VALUES(1,'TEST001',1,7);
+            INSERT INTO campus.events(organizer_id,organization_unit_id,title,description,location,registration_opens_at,registration_closes_at,starts_at,ends_at,capacity)
+            VALUES(1,1,'Test','Test','Test',now()+interval '1 day',now()+interval '2 days',now()+interval '3 days',now()+interval '4 days',10);
+            INSERT INTO campus.event_study_years VALUES(1,4),(1,5),(1,7);
+            """);
+        DatabaseMigrationConfig.migrate(flyway, true);
+        assertEquals(4, jdbc.queryForObject("SELECT study_year FROM campus.student_profiles WHERE user_id=1", Integer.class));
+        assertEquals(java.util.List.of(4), jdbc.queryForList("SELECT study_year::integer FROM campus.event_study_years WHERE event_id=1", Integer.class));
+        assertThrows(Exception.class, () -> jdbc.update("UPDATE campus.student_profiles SET study_year=5 WHERE user_id=1"));
+        assertThrows(Exception.class, () -> jdbc.update("INSERT INTO campus.event_study_years VALUES(1,5)"));
+    }
 }

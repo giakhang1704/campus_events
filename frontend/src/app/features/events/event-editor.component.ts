@@ -18,8 +18,6 @@ const TIME_FIELDS: { key: TimeField; label: string; errorId: string }[] = [
   { key: 'startsAt', label: 'Bắt đầu sự kiện', errorId: 'event-start-error' },
   { key: 'endsAt', label: 'Kết thúc sự kiện', errorId: 'event-end-error' },
 ];
-/** "Năm 5+" stands for these years when the event did not already list its own years >= 5. */
-const FIVE_PLUS_DEFAULT = [5, 6, 7, 8];
 
 @Component({
   selector: 'app-event-editor', standalone: true, imports: [FormsModule, IconComponent, DateFieldComponent, TimeFieldComponent],
@@ -51,15 +49,13 @@ export class EventEditorComponent implements OnChanges, OnDestroy {
   readonly yearOptions = [1, 2, 3, 4];
   /** Date and time halves per field; the model keeps the joined "YYYY-MM-DDTHH:mm[:ss]" value the API code expects. */
   parts: Record<TimeField, { date: string; time: string }> = this.splitAll(this.model);
-  /** Selected study years 1–4, and whether "Năm 5+" is ticked. Empty = no restriction. */
+  /** Selected study years 1–4. Empty = no restriction. */
   years = new Set<number>();
-  fivePlus = false;
-  private fivePlusYears = FIVE_PLUS_DEFAULT;
   private noDepartments = false;
 
   /** Current contents in a comparable form. */
   private snapshot(): string {
-    return JSON.stringify([this.model, [...this.years].sort(), this.fivePlus, this.noDepartments]);
+    return JSON.stringify([this.model, [...this.years].sort(), this.noDepartments]);
   }
 
   dirty(): boolean {
@@ -185,7 +181,7 @@ export class EventEditorComponent implements OnChanges, OnDestroy {
   }
 
   private selectedYears(): number[] {
-    return [...[...this.years].sort((a, b) => a - b), ...(this.fivePlus ? this.fivePlusYears : [])];
+    return [...this.years].sort((a, b) => a - b);
   }
 
   // ── Departments ──
@@ -299,10 +295,7 @@ export class EventEditorComponent implements OnChanges, OnDestroy {
     } : this.emptyForm();
     this.parts = this.splitAll(this.model);
     const list = event?.studyYears ?? [];
-    this.years = new Set(list.filter((y) => y >= 1 && y <= 4));
-    const high = list.filter((y) => y >= 5);
-    this.fivePlus = high.length > 0;
-    this.fivePlusYears = high.length ? high : FIVE_PLUS_DEFAULT;
+    this.years = new Set(list.filter(y => y >= 1).map(y => Math.min(y, 4)));
     this.fields.set({});
     this.conflict.set(false);
     this.checked.set(false);

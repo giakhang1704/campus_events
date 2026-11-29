@@ -8,4 +8,4 @@ public record RegisterRequest(
         @NotBlank @Size(min = 8, max = 72) String password,
         @NotBlank @Size(max = 30) String studentCode,
         @NotNull @Positive Long departmentId,
-        @NotNull @Min(1) @Max(32767) Integer studyYear) {}
+        @NotNull @Min(1) @Max(4) Integer studyYear) {}

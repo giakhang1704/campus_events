@@ -91,7 +91,6 @@
           @for (y of yearOptions; track y) {
             <label class="check-chip"><input type="checkbox" [name]="'year' + y" [checked]="years.has(y)" (change)="toggleYear(y, $any($event.target).checked)"> Năm {{ y }}</label>
           }
-          <label class="check-chip"><input type="checkbox" name="yearFivePlus" [checked]="fivePlus" (change)="fivePlus = $any($event.target).checked"> Năm 5+</label>
         </div>
         <small id="event-years-hint">Không chọn: tất cả năm học.</small>
         @if (error('studyYears', form)) { <small class="field-error" id="event-years-error">{{ error('studyYears', form) }}</small> }

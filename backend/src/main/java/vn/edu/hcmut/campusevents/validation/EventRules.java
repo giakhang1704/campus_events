@@ -15,6 +15,8 @@ import java.util.Map;
 public class EventRules {
     public void validateContent(EventContent content) {
         Map<String, String> fields = new LinkedHashMap<>();
+        if (content.studyYears().stream().anyMatch(year -> year < 1 || year > 4))
+            fields.put("studyYears", "Năm học phải từ 1 đến 4.");
         if (!content.registrationOpensAt().isBefore(content.registrationClosesAt())) {
             fields.put("registrationClosesAt", "Đóng đăng ký phải sau mở đăng ký.");
         }
