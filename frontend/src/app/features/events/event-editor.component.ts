@@ -55,10 +55,11 @@ export class EventEditorComponent implements OnChanges, OnDestroy {
   years = new Set<number>();
   fivePlus = false;
   private fivePlusYears = FIVE_PLUS_DEFAULT;
+  private noDepartments = false;
 
   /** Current contents in a comparable form. */
   private snapshot(): string {
-    return JSON.stringify([this.model, [...this.years].sort(), this.fivePlus]);
+    return JSON.stringify([this.model, [...this.years].sort(), this.fivePlus, this.noDepartments]);
   }
 
   dirty(): boolean {
@@ -122,6 +123,7 @@ export class EventEditorComponent implements OnChanges, OnDestroy {
   validate(): Record<string, string> {
     const m = this.model;
     const e: Record<string, string> = {};
+    if (this.noDepartments) e['departmentIds'] = 'Vui lòng chọn ít nhất một khoa hoặc tất cả các khoa.';
     const title = m.title.trim();
     if (!title) e['title'] = 'Vui lòng nhập tên sự kiện.';
     else if (title.length < 10) e['title'] = 'Tên sự kiện cần ít nhất 10 ký tự.';
@@ -188,18 +190,21 @@ export class EventEditorComponent implements OnChanges, OnDestroy {
 
   // ── Departments ──
   allDepartments(): boolean {
-    return this.model.departmentIds.length === 0;
+    return !this.noDepartments && this.model.departmentIds.length === 0;
   }
 
-  /** "Tất cả các khoa" = no restriction = empty list; it cannot be unticked into "no department". */
+  /** Empty API list means unrestricted; an explicit empty UI selection is invalid. */
   setAllDepartments(input: HTMLInputElement): void {
     this.model.departmentIds = [];
-    input.checked = true;
+    this.noDepartments = !input.checked;
   }
 
   toggleDepartment(id: number, on: boolean): void {
-    const ids = this.model.departmentIds.filter((x) => x !== id);
-    this.model.departmentIds = on ? [...ids, id] : ids;
+    const selected = this.allDepartments() ? this.departments.map(d => d.id) : this.model.departmentIds;
+    const ids = selected.filter((x) => x !== id);
+    const next = on ? [...ids, id] : ids;
+    this.noDepartments = next.length === 0;
+    this.model.departmentIds = next.length === this.departments.length ? [] : next;
   }
 
   /** Bring the first invalid field into view and focus it. */
@@ -283,6 +288,7 @@ export class EventEditorComponent implements OnChanges, OnDestroy {
   }
 
   private loadModel(event: CampusEvent | null): void {
+    this.noDepartments = false;
     this.model = event ? {
       title: event.title, description: event.description, location: event.location,
       organizationUnitId: event.organizationUnitId, capacity: event.capacity,

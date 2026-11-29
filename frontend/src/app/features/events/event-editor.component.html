@@ -100,9 +100,9 @@
     <fieldset class="choice-group" aria-describedby="event-departments-hint event-departments-error">
       <legend>Khoa được tham gia</legend>
       <div class="check-list" role="group" aria-label="Danh sách khoa">
-        <label class="check-row all"><input #allBox type="checkbox" name="allDepartments" [checked]="allDepartments()" (change)="setAllDepartments(allBox)"> Tất cả các khoa</label>
+        <label class="check-row all"><input #allBox type="checkbox" name="allDepartments" [checked]="allDepartments()" [indeterminate]="!allDepartments() && model.departmentIds.length > 0" (change)="setAllDepartments(allBox)"> Tất cả các khoa</label>
         @for (department of departments; track department.id) {
-          <label class="check-row"><input type="checkbox" [name]="'department' + department.id" [checked]="model.departmentIds.includes(department.id)"
+          <label class="check-row"><input type="checkbox" [name]="'department' + department.id" [checked]="allDepartments() || model.departmentIds.includes(department.id)"
             (change)="toggleDepartment(department.id, $any($event.target).checked)"> {{ department.name }}</label>
         }
       </div>
