@@ -1,5 +1,12 @@
 """I3 backend acceptance: real HTTP/PostgreSQL, private tmpfs DB, no real mail."""
 import concurrent.futures
+
+def read_csv_export(data):
+    records=list(csv.reader(io.StringIO(data.decode('utf-8-sig'))))
+    header=next(i for i,r in enumerate(records) if r and r[0]=='MSSV')
+    overview={r[0]:r[1] for r in records[:header] if len(r)==2}
+    return overview,[dict(zip(records[header],r)) for r in records[header+1:] if r]
+
 import csv
 from datetime import datetime, timedelta, timezone
 import io
@@ -178,7 +185,10 @@ def main():
     assert sql(f"SELECT count(*) FROM campus.attendance_sessions WHERE event_id={e['id']} AND closed_at IS NULL;")=='1'
     # QR lifetime is always clipped to ends_at.
     now=datetime.now(timezone.utc)
-    short=create('clipped',registrationOpensAt=(now-timedelta(hours=2)).isoformat(),registrationClosesAt=(now-timedelta(hours=1)).isoformat(),startsAt=(now-timedelta(minutes=10)).isoformat(),endsAt=(now+timedelta(minutes=5)).isoformat())
+    short=create('clipped')
+    # Expired timestamps are test fixtures, not valid event-creation requests.
+    sql(f"UPDATE campus.events SET registration_opens_at=clock_timestamp()-interval '2 hours',registration_closes_at=clock_timestamp()-interval '1 hour',starts_at=clock_timestamp()-interval '10 minutes',ends_at=clock_timestamp()+interval '5 minutes' WHERE id={short['id']};")
+    short=organizer.call('GET',f"/events/{short['id']}")
     clipped=opening(short)
     assert datetime.fromisoformat(clipped['expiresAt'])==datetime.fromisoformat(short['endsAt'])
     print('PASS I3: close/reopen/replay, concurrent scans and edits, re-registration reset, stale admission conflict, restart persistence, expired-session replacement and ends_at clipping.',flush=True)
@@ -220,17 +230,18 @@ def main():
     sql(f"UPDATE campus.users SET full_name=$name${hostile}$name$ WHERE id={users[0]['id']};")
     data,headers=raw(organizer,f"/organizer/events/{e['id']}/report.csv")
     assert data.startswith(b'\xef\xbb\xbf') and 'attachment;' in headers['Content-Disposition'] and 'no-store' in headers['Cache-Control']
-    rows=list(csv.DictReader(io.StringIO(data.decode('utf-8-sig'))))
-    assert len(rows)==2 and all(r['registration_status']=='REGISTERED' for r in rows)
-    assert any(r['full_name']=="'"+hostile for r in rows)
-    assert all(r['attendance_state']=='PRESENT' and r['registered_count']=='2' and r['absent_count']=='0' for r in rows)
+    overview,rows=read_csv_export(data)
+    assert len(rows)==2 and all(r['Trạng thái đăng ký']=='Đã đăng ký' for r in rows)
+    assert any(r['Họ và tên']=="'"+hostile for r in rows)
+    assert all(r['Kết quả điểm danh']=='Có mặt' for r in rows)
+    assert overview['Đăng ký chính thức']=='2' and overview['Vắng']=='0'
     raw(admin,f"/organizer/events/{e['id']}/report.csv",403)
     raw(outsider,f"/organizer/events/{e['id']}/report.csv",404)
     empty_csv,_=raw(organizer,f"/organizer/events/{empty['id']}/report.csv")
-    empty_rows=list(csv.DictReader(io.StringIO(empty_csv.decode('utf-8-sig'))))
-    assert len(empty_rows)==1 and empty_rows[0]['attendance_rate_percent']==''
+    empty_overview,empty_rows=read_csv_export(empty_csv)
+    assert len(empty_rows)==0 and empty_overview['Tỷ lệ có mặt (%)']=='Không áp dụng'
     all_csv,_=raw(organizer,f"/organizer/events/{e['id']}/report.csv?status=")
-    assert any(r['registration_status']=='CANCELLED' and r['attendance_state']=='NOT_APPLICABLE' for r in csv.DictReader(io.StringIO(all_csv.decode('utf-8-sig'))))
+    assert any(r['Trạng thái đăng ký']=='Đã hủy' and r['Kết quả điểm danh']=='Không áp dụng' for r in read_csv_export(all_csv)[1])
     print('PASS I3: audit rollback, provisional/final formulas, cancelled exclusion, null rate, derived absence, post-event correction, pagination and safe UTF-8 CSV.',flush=True)
 
     # A confirmation must apply to the exact event/admission that the student previewed.
@@ -281,7 +292,7 @@ def main():
     add_bulk(1,2000)
     began=time.perf_counter();summary=report(bulk);report_time=time.perf_counter()-began
     began=time.perf_counter();bulk_csv,_=raw(organizer,f"/organizer/events/{bulk['id']}/report.csv");csv_time=time.perf_counter()-began
-    assert summary['registeredCount']==2000 and len(list(csv.DictReader(io.StringIO(bulk_csv.decode('utf-8-sig')))))==2000
+    assert summary['registeredCount']==2000 and len(read_csv_export(bulk_csv)[1])==2000
     assert report_time<5 and csv_time<10, f'Local target missed: report={report_time:.3f}s CSV={csv_time:.3f}s'
     add_bulk(2001,10001)
     raw(organizer,f"/organizer/events/{bulk['id']}/report.csv",413)

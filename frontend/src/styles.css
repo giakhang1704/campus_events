@@ -483,3 +483,27 @@ body:has(.auth-shell) .toast-stack{top:20px}
 /* Scrolling table containers are the containing block of their content, so absolutely positioned
    children (e.g. .sr-only column labels) scroll with the table instead of widening the page on mobile. */
 .table-wrap,.table-scroll{position:relative}
+
+/* User content must wrap inside cards, dialogs, tables and flex/grid children. */
+.workspace,main,.panel,.card,.card-body,.page-head>div,.top-actions,
+.person-cell,.person-text,.info-row>*,.publish-content,.editor-hero-main{min-width:0}
+h1,h2,h3,p,.notice,.field-error,.error,.badge,.card-unit,.publish-desc,
+.person-text strong,.person-text small,td,th,label,button,.button,a{overflow-wrap:anywhere}
+.card-unit{white-space:normal;overflow:visible;text-overflow:clip}
+.table-scroll td:nth-child(2),.table-scroll td:nth-child(3){white-space:normal}
+.account-table td,.account-table th{white-space:normal;overflow:visible;text-overflow:clip}
+.account-table .person-text strong,.account-table .person-text small{white-space:normal}
+.page-head app-owned-event-select{display:block;min-width:0;max-width:100%}
+select,input,textarea{min-width:0;max-width:100%}
+
+.topbar .user-chip,.topbar .user-chip>div{min-width:0}
+.topbar .user-chip b,.topbar .user-chip small{overflow-wrap:anywhere;white-space:normal}
+.topbar .user-chip{max-width:360px}
+.topbar .user-chip .avatar{flex:none}
+
+.page-head .actions{flex-shrink:1;min-width:0;max-width:100%}
+.page-head app-owned-event-select{width:380px}
+
+@media(max-width:650px){
+  .page-head app-owned-event-select{width:100%}
+}

@@ -124,18 +124,18 @@
 
             <label>
               Năm học
-              <input
-                type="number"
+              <select
                 aria-label="Năm học"
                 name="studyYear"
                 [(ngModel)]="studyYear"
                 required
-                min="1"
-                max="32767"
-                step="1"
                 [attr.aria-invalid]="!!error('studyYear', form)"
                 aria-describedby="studyYear-error"
-              />
+              >
+                @for (year of [1, 2, 3, 4]; track year) {
+                  <option [ngValue]="year">Năm {{ year }}</option>
+                }
+              </select>
               @if (error('studyYear', form)) {
                 <small class="field-error" id="studyYear-error">{{ error('studyYear', form) }}</small>
               }

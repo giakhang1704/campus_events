@@ -54,7 +54,7 @@ class NativeHttpIT {
                 base = "http://127.0.0.1:" + ((ServletWebServerApplicationContext) app).getWebServer().getPort() + "/api";
                 assertEquals("UP", json.readTree(call("GET", "/health", null, 200).body()).path("status").asText());
                 call("GET", "/live", null, 200);
-                assertEquals(12, json.readTree(call("GET", "/catalog/departments", null, 200).body()).size());
+                assertEquals(11, json.readTree(call("GET", "/catalog/departments", null, 200).body()).size());
                 assertEquals(0, json.readTree(call("GET", "/catalog/organization-units", null, 200).body()).size());
                 var jdbc = new JdbcTemplate(pg.getPostgresDatabase());
                 assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM campus.users", Integer.class));

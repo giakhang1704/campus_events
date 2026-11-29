@@ -19,7 +19,7 @@ public record EventRequest(
         @NotNull OffsetDateTime endsAt,
         @NotNull @Positive Integer capacity,
         @NotNull @Size(max = 200) List<@NotNull @Positive Long> departmentIds,
-        @NotNull @Size(max = 200) List<@NotNull @Min(1) @Max(32767) Integer> studyYears,
+        @NotNull @Size(max = 4) List<@NotNull @Min(1) @Max(4) Integer> studyYears,
         @Positive Integer version) {
     public EventContent toContent() {
         return new EventContent(

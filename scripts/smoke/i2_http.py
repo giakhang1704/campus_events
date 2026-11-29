@@ -186,9 +186,8 @@ def main():
     sql(f"UPDATE campus.events SET registration_opens_at=clock_timestamp()-interval '3 hours',registration_closes_at=clock_timestamp()-interval '2 hours',starts_at=clock_timestamp()-interval '1 hour' WHERE id={started['id']};")
     assert cancel(s[6],started,reg,expected=409)['code']=='EVENT_STARTED'
     assert not state(s[6],started)['registrationOpen']
-    edit(started,capacity=3,registrationOpensAt=(datetime.now(timezone.utc)-timedelta(hours=3)).isoformat(),
-         registrationClosesAt=(datetime.now(timezone.utc)-timedelta(hours=2)).isoformat(),
-         startsAt=(datetime.now(timezone.utc)-timedelta(hours=1)).isoformat())
+    started=organizer.call('GET',f"/events/{started['id']}")
+    edit(started,capacity=3) # unchanged historical dates remain editable
     print('PASS I2: version conflict, deadline, idempotent cancel, same-row rejoin, new priority, attendance reset and audit.',flush=True)
 
     # Inject an outbox failure inside the private test DB; all business writes must roll back.

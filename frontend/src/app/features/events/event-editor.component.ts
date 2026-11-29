@@ -18,8 +18,6 @@ const TIME_FIELDS: { key: TimeField; label: string; errorId: string }[] = [
   { key: 'startsAt', label: 'Bắt đầu sự kiện', errorId: 'event-start-error' },
   { key: 'endsAt', label: 'Kết thúc sự kiện', errorId: 'event-end-error' },
 ];
-/** "Năm 5+" stands for these years when the event did not already list its own years >= 5. */
-const FIVE_PLUS_DEFAULT = [5, 6, 7, 8];
 
 @Component({
   selector: 'app-event-editor', standalone: true, imports: [FormsModule, IconComponent, DateFieldComponent, TimeFieldComponent],
@@ -49,16 +47,18 @@ export class EventEditorComponent implements OnChanges, OnDestroy {
   model: EventForm = this.emptyForm();
   readonly timeFields = TIME_FIELDS;
   readonly yearOptions = [1, 2, 3, 4];
+  get today(): string {
+    return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+  }
   /** Date and time halves per field; the model keeps the joined "YYYY-MM-DDTHH:mm[:ss]" value the API code expects. */
   parts: Record<TimeField, { date: string; time: string }> = this.splitAll(this.model);
-  /** Selected study years 1–4, and whether "Năm 5+" is ticked. Empty = no restriction. */
+  /** Selected study years 1–4. Empty = no restriction. */
   years = new Set<number>();
-  fivePlus = false;
-  private fivePlusYears = FIVE_PLUS_DEFAULT;
+  private noDepartments = false;
 
   /** Current contents in a comparable form. */
   private snapshot(): string {
-    return JSON.stringify([this.model, [...this.years].sort(), this.fivePlus]);
+    return JSON.stringify([this.model, [...this.years].sort(), this.noDepartments]);
   }
 
   dirty(): boolean {
@@ -122,6 +122,7 @@ export class EventEditorComponent implements OnChanges, OnDestroy {
   validate(): Record<string, string> {
     const m = this.model;
     const e: Record<string, string> = {};
+    if (this.noDepartments) e['departmentIds'] = 'Vui lòng chọn ít nhất một khoa hoặc tất cả các khoa.';
     const title = m.title.trim();
     if (!title) e['title'] = 'Vui lòng nhập tên sự kiện.';
     else if (title.length < 10) e['title'] = 'Tên sự kiện cần ít nhất 10 ký tự.';
@@ -132,6 +133,18 @@ export class EventEditorComponent implements OnChanges, OnDestroy {
     if (m.organizationUnitId === null) e['organizationUnitId'] = 'Vui lòng chọn đơn vị tổ chức.';
     const at = (v: string) => (v ? Date.parse(toEventTimestamp(v)) : NaN);
     const opens = at(m.registrationOpensAt), closes = at(m.registrationClosesAt), starts = at(m.startsAt), ends = at(m.endsAt);
+    const now = Date.now();
+    const draft = !this.event || this.event.status === 'DRAFT';
+    for (const field of this.timeFields) {
+      const value = at(m[field.key]);
+      const changed = !this.event || value !== Date.parse(this.event[field.key]);
+      if (Number.isFinite(value) && value < now && (draft || changed)
+          && !(draft && field.key === 'registrationOpensAt')) {
+        e[field.key] = 'Thời gian không được ở quá khứ.';
+      }
+    }
+    if (draft && Number.isFinite(opens) && opens < now && closes <= now)
+      e['registrationClosesAt'] = 'Đóng đăng ký phải sau thời điểm hiện tại.';
     if (Number.isNaN(opens)) e['registrationOpensAt'] = 'Vui lòng chọn ngày và giờ mở đăng ký.';
     if (Number.isNaN(closes)) e['registrationClosesAt'] = 'Vui lòng chọn ngày và giờ đóng đăng ký.';
     if (Number.isNaN(starts)) e['startsAt'] = 'Vui lòng chọn ngày và giờ bắt đầu.';
@@ -183,23 +196,26 @@ export class EventEditorComponent implements OnChanges, OnDestroy {
   }
 
   private selectedYears(): number[] {
-    return [...[...this.years].sort((a, b) => a - b), ...(this.fivePlus ? this.fivePlusYears : [])];
+    return [...this.years].sort((a, b) => a - b);
   }
 
   // ── Departments ──
   allDepartments(): boolean {
-    return this.model.departmentIds.length === 0;
+    return !this.noDepartments && this.model.departmentIds.length === 0;
   }
 
-  /** "Tất cả các khoa" = no restriction = empty list; it cannot be unticked into "no department". */
+  /** Empty API list means unrestricted; an explicit empty UI selection is invalid. */
   setAllDepartments(input: HTMLInputElement): void {
     this.model.departmentIds = [];
-    input.checked = true;
+    this.noDepartments = !input.checked;
   }
 
   toggleDepartment(id: number, on: boolean): void {
-    const ids = this.model.departmentIds.filter((x) => x !== id);
-    this.model.departmentIds = on ? [...ids, id] : ids;
+    const selected = this.allDepartments() ? this.departments.map(d => d.id) : this.model.departmentIds;
+    const ids = selected.filter((x) => x !== id);
+    const next = on ? [...ids, id] : ids;
+    this.noDepartments = next.length === 0;
+    this.model.departmentIds = next.length === this.departments.length ? [] : next;
   }
 
   /** Bring the first invalid field into view and focus it. */
@@ -283,6 +299,7 @@ export class EventEditorComponent implements OnChanges, OnDestroy {
   }
 
   private loadModel(event: CampusEvent | null): void {
+    this.noDepartments = false;
     this.model = event ? {
       title: event.title, description: event.description, location: event.location,
       organizationUnitId: event.organizationUnitId, capacity: event.capacity,
@@ -293,10 +310,7 @@ export class EventEditorComponent implements OnChanges, OnDestroy {
     } : this.emptyForm();
     this.parts = this.splitAll(this.model);
     const list = event?.studyYears ?? [];
-    this.years = new Set(list.filter((y) => y >= 1 && y <= 4));
-    const high = list.filter((y) => y >= 5);
-    this.fivePlus = high.length > 0;
-    this.fivePlusYears = high.length ? high : FIVE_PLUS_DEFAULT;
+    this.years = new Set(list.filter(y => y >= 1).map(y => Math.min(y, 4)));
     this.fields.set({});
     this.conflict.set(false);
     this.checked.set(false);

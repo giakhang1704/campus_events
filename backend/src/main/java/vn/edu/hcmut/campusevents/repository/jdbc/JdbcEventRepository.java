@@ -117,13 +117,14 @@ WHERE id=? AND organizer_id=? AND version=?
         return changed == 1;
     }
 
-    public boolean publish(Event before) {
+    public boolean publish(Event before, java.time.OffsetDateTime registrationOpensAt) {
         return jdbc.update(
                         """
                         UPDATE campus.events SET status='PUBLISHED',published_at=clock_timestamp(),
-                            version=version+1,updated_at=clock_timestamp()
+                            registration_opens_at=?,version=version+1,updated_at=clock_timestamp()
                         WHERE id=? AND organizer_id=? AND version=? AND status='DRAFT'
                         """,
+                        registrationOpensAt,
                         before.id(),
                         before.organizerId(),
                         before.version())

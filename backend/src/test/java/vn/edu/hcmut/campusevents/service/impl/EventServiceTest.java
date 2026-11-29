@@ -57,7 +57,7 @@ class EventServiceTest {
         assertEquals(
                 409,
                 assertThrows(ApiException.class, () -> service.publish(organizer, 10, 2)).status);
-        verify(repository, never()).publish(any());
+        verify(repository, never()).publish(any(), any());
     }
 
     @Test
@@ -65,7 +65,7 @@ class EventServiceTest {
         var published = EventFixtures.event(7, EventStatus.PUBLISHED);
         when(repository.find(10, true)).thenReturn(Optional.of(published));
         assertSame(published, service.publish(organizer, 10, 1));
-        verify(repository, never()).publish(any());
+        verify(repository, never()).publish(any(), any());
     }
 
     @Test
@@ -76,7 +76,7 @@ class EventServiceTest {
         assertEquals(
                 "INVALID_UNIT",
                 assertThrows(ApiException.class, () -> service.publish(organizer, 10, 1)).code);
-        verify(repository, never()).publish(any());
+        verify(repository, never()).publish(any(), any());
     }
 
     @Test

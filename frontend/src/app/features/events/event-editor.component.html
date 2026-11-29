@@ -67,7 +67,7 @@
         <fieldset class="datetime" [attr.aria-describedby]="t.errorId">
           <legend>{{ t.label }}</legend>
           <div class="datetime-row">
-            <app-date-field [label]="t.label + ' – ngày'" [value]="parts[t.key].date" [invalid]="!!error(t.key, form)"
+            <app-date-field [label]="t.label + ' – ngày'" [value]="parts[t.key].date" [minDate]="today" [invalid]="!!error(t.key, form)"
               [describedBy]="t.errorId" (valueChange)="setPart(t.key, 'date', $event)" />
             <app-time-field [label]="t.label + ' – giờ'" [value]="parts[t.key].time" [invalid]="!!error(t.key, form)"
               [describedBy]="t.errorId" (valueChange)="setPart(t.key, 'time', $event)" />
@@ -91,7 +91,6 @@
           @for (y of yearOptions; track y) {
             <label class="check-chip"><input type="checkbox" [name]="'year' + y" [checked]="years.has(y)" (change)="toggleYear(y, $any($event.target).checked)"> Năm {{ y }}</label>
           }
-          <label class="check-chip"><input type="checkbox" name="yearFivePlus" [checked]="fivePlus" (change)="fivePlus = $any($event.target).checked"> Năm 5+</label>
         </div>
         <small id="event-years-hint">Không chọn: tất cả năm học.</small>
         @if (error('studyYears', form)) { <small class="field-error" id="event-years-error">{{ error('studyYears', form) }}</small> }
@@ -100,9 +99,9 @@
     <fieldset class="choice-group" aria-describedby="event-departments-hint event-departments-error">
       <legend>Khoa được tham gia</legend>
       <div class="check-list" role="group" aria-label="Danh sách khoa">
-        <label class="check-row all"><input #allBox type="checkbox" name="allDepartments" [checked]="allDepartments()" (change)="setAllDepartments(allBox)"> Tất cả các khoa</label>
+        <label class="check-row all"><input #allBox type="checkbox" name="allDepartments" [checked]="allDepartments()" [indeterminate]="!allDepartments() && model.departmentIds.length > 0" (change)="setAllDepartments(allBox)"> Tất cả các khoa</label>
         @for (department of departments; track department.id) {
-          <label class="check-row"><input type="checkbox" [name]="'department' + department.id" [checked]="model.departmentIds.includes(department.id)"
+          <label class="check-row"><input type="checkbox" [name]="'department' + department.id" [checked]="allDepartments() || model.departmentIds.includes(department.id)"
             (change)="toggleDepartment(department.id, $any($event.target).checked)"> {{ department.name }}</label>
         }
       </div>

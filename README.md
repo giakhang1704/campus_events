@@ -283,3 +283,7 @@ Mở http://localhost:4201/mockup/index.html, dừng bằng Ctrl+C. Dev server A
 - Múi giờ backend/database Asia/Ho_Chi_Minh (+07:00); API dùng timestamp có offset. Không để database password hoặc Brevo key trong frontend/Git.
 
 Tài liệu chi tiết được giữ trong docs/, gồm [API I2](docs/api/I2.md) và [kết quả kiểm thử](docs/testing/I2_RESULTS.md). Hướng dẫn dùng chung cũng nằm trong các README. Phương án cloud xem [Neon](deploy/neon/README.md) và [Vercel](deploy/vercel/README.md); chưa có bằng chứng đã deploy cloud.
+
+## Kiểm tra local ngày 29/11/2026
+
+Các case sửa trên nhánh `test/local-debug`, commit, quy tắc thời gian/năm học và lệnh kiểm tra: [Local debug](docs/testing/LOCAL_DEBUG_2026-11-29.md).

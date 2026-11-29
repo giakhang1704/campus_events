@@ -79,7 +79,7 @@ export class AuthComponent {
       if (!this.fullName.trim()) fields['fullName'] = 'Họ tên không được trống.';
       if (!this.studentCode.trim()) fields['studentCode'] = 'MSSV không được trống.';
       if (new TextEncoder().encode(this.password).length > 72) fields['password'] = 'Mật khẩu tối đa 72 byte UTF-8.';
-      if (!Number.isInteger(this.studyYear)) fields['studyYear'] = 'Năm học phải là số nguyên.';
+      if (!Number.isInteger(this.studyYear) || this.studyYear < 1 || this.studyYear > 4) fields['studyYear'] = 'Năm học phải từ 1 đến 4.';
       if (Object.keys(fields).length) {
         this.fields.set(fields);
         return;
