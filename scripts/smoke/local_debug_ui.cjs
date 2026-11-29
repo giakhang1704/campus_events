@@ -5,12 +5,13 @@ const assert = require('node:assert/strict');
   const browser = await chromium.launch({ channel: process.env.I3_UI_CHANNEL || 'msedge' });
   try {
     const context = await browser.newContext();
-    let signedIn = true, created = null;
+    let signedIn = true, role = "ORGANIZER", created = null;
     const departments = [1, 2, 3].map(id => ({ id, code: 'D' + id, name: 'Khoa ' + id }));
     await context.route('**/api/**', route => {
       const request = route.request(), path = new URL(request.url()).pathname;
       const send = (json, status = 200) => route.fulfill({ json, status });
-      if (path === '/api/auth/me') return signedIn ? send({ id: 7, fullName: 'Organizer', email: 'org@example.test', role: 'ORGANIZER', status: 'ACTIVE', mustChangePassword: false, version: 1, organizationUnitId: 1 }) : send({ code: 'UNAUTHENTICATED' }, 401);
+      if (path === '/api/auth/me') return signedIn ? send({ id: 7, fullName: 'Organizer', email: 'org@example.test', role, status: 'ACTIVE', mustChangePassword: false, version: 1, organizationUnitId: 1 }) : send({ code: 'UNAUTHENTICATED' }, 401);
+      if (path === '/api/admin/users') return send({items:[{id:8,fullName:'Sinh viên',email:'student@example.test',role:'STUDENT',status:'ACTIVE',version:1}],hasNext:false});
       if (path === '/api/auth/csrf') return send({ token: 'contract' });
       if (path === '/api/catalog/departments') return send(departments);
       if (path === '/api/catalog/organization-units') return send([{ id: 1, name: 'Đơn vị' }]);
@@ -60,6 +61,12 @@ const assert = require('node:assert/strict');
     await page.goto('http://127.0.0.1:14206/login');
     await page.getByRole('button', { name: 'Đăng ký tài khoản sinh viên', exact: true }).click();
     assert.deepEqual(await page.getByLabel('Năm học', { exact: true }).locator('option').allTextContents(), ['Năm 1', 'Năm 2', 'Năm 3', 'Năm 4']);
+    signedIn = true; role = 'ADMIN';
+    await page.goto('http://127.0.0.1:14206/admin/accounts');
+    await page.getByRole('cell', { name: /student@example.test/ }).waitFor();
+    assert.equal(await page.getByRole('button', { name: /^(Khóa|Mở khóa)$/ }).count(), 0);
+    assert.equal(await page.getByRole('columnheader', { name: 'Thao tác', exact: true }).count(), 0);
+    console.log('PASS admin account list has no lock or unlock controls');
     assert.deepEqual(errors, []);
     console.log('PASS registration year options are restricted to 1–4');
   } finally { await browser.close(); }

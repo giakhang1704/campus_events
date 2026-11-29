@@ -3,17 +3,6 @@ import { FormsModule, NgForm } from '@angular/forms';
 
 import { Api, ApiError, Catalog, User } from '../../core/api';
 
-/** Server preview of a status change, confirmed before it is saved. */
-interface ChangePreview {
-  before: User;
-  role: string;
-  status: string;
-  organizationUnitId: number | null;
-  reason: string;
-  changed: boolean;
-  impact: string;
-}
-
 /** Organizer account request, reviewed by the admin before it is sent. */
 interface OrganizerRequest {
   fullName: string;
@@ -33,24 +22,12 @@ const AVATAR_COLORS: [string, string][] = [
   ['#fdeaea', '#9b2c2c'],
 ];
 
-/** /admin/accounts: search accounts, create organizer accounts, lock / unlock accounts. */
+/** /admin/accounts: search accounts and create organizer accounts. */
 @Component({
   selector: 'app-accounts',
   imports: [FormsModule],
   templateUrl: './accounts.component.html',
-  styles: `
-    td,
-    th {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
 
-    /* Name column wraps normally. */
-    td:first-child {
-      white-space: normal;
-    }
-  `,
 })
 export class AccountsComponent {
   readonly api = inject(Api);
@@ -69,11 +46,6 @@ export class AccountsComponent {
   filterRole = '';
   filterStatus = '';
   page = 0;
-
-  // Lock / unlock
-  selected: User | null = null;
-  reason = '';
-  preview: ChangePreview | null = null;
 
   // Create organizer account
   creating = false;
@@ -175,12 +147,6 @@ export class AccountsComponent {
     }
   }
 
-  cancelEdit(): void {
-    this.selected = null;
-    this.preview = null;
-    this.reason = '';
-  }
-
   cancelCreate(): void {
     this.creating = false;
     this.createReview = null;
@@ -193,62 +159,7 @@ export class AccountsComponent {
       this.cancelCreate();
     } else {
       this.creating = true;
-      this.cancelEdit();
       this.message.set('');
-    }
-  }
-
-  edit(user: User): void {
-    this.cancelCreate();
-    this.selected = user;
-    this.reason = '';
-    this.preview = null;
-    this.message.set('');
-  }
-
-  /** Step 1 of lock / unlock: ask the server what the change would do. */
-  async save(form: NgForm): Promise<void> {
-    if (!this.selected || this.busy()) return;
-    if (form.invalid || !this.reason.trim()) {
-      this.message.set('Vui lòng nhập lý do hợp lệ.');
-      return;
-    }
-
-    this.busy.set(true);
-    this.message.set('');
-    try {
-      const u = this.selected;
-      const body = { status: u.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE', version: u.version, reason: this.reason.trim() };
-      const result = await this.api.request<ChangePreview>('/admin/users/' + u.id + '/status/preview', 'POST', body);
-      if (result.changed) {
-        this.preview = result;
-      } else {
-        this.cancelEdit();
-        this.message.set('Không có thay đổi.');
-      }
-    } catch (e) {
-      this.message.set(e instanceof Error ? e.message : 'Không kiểm tra được điều kiện thay đổi.');
-    } finally {
-      this.busy.set(false);
-    }
-  }
-
-  /** Step 2 of lock / unlock: save the previewed change. */
-  async confirmSave(): Promise<void> {
-    const preview = this.preview;
-    if (!preview || this.busy()) return;
-
-    this.busy.set(true);
-    try {
-      const body = { status: preview.status, version: preview.before.version, reason: preview.reason };
-      await this.api.request('/admin/users/' + preview.before.id + '/status', 'PATCH', body);
-      this.cancelEdit();
-      if (await this.load()) this.message.set('Đã cập nhật tài khoản.');
-    } catch (e) {
-      this.preview = null;
-      this.message.set(e instanceof Error ? e.message : 'Không lưu được.');
-    } finally {
-      this.busy.set(false);
     }
   }
 
