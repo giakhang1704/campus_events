@@ -87,6 +87,7 @@ public class EventServiceImpl implements IEventService {
     public Event create(AuthPrincipal actor, EventContent content) {
         auth.requireActiveOrganizer(actor);
         validate(content);
+        content = rules.prepareTimes(null, content, java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC));
         return events.find(events.insert(actor.userId(), content), false).orElseThrow();
     }
 
@@ -96,6 +97,7 @@ public class EventServiceImpl implements IEventService {
         auth.requireActiveOrganizer(actor);
         rules.requireVersion(before, content.version());
         validate(content);
+        content = rules.prepareTimes(before, content, java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC));
         rules.validateParticipantImpact(
                 before,
                 content,
@@ -115,7 +117,8 @@ public class EventServiceImpl implements IEventService {
         rules.requireVersion(before, version);
         if (before.status() == EventStatus.PUBLISHED) return before;
         validate(EventContent.from(before));
-        if (!events.publish(before)) throw versionConflict();
+        var content = rules.prepareTimes(before, EventContent.from(before), java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC));
+        if (!events.publish(before, content.registrationOpensAt())) throw versionConflict();
         return events.find(id, false).orElseThrow();
     }
 

@@ -47,6 +47,9 @@ export class EventEditorComponent implements OnChanges, OnDestroy {
   model: EventForm = this.emptyForm();
   readonly timeFields = TIME_FIELDS;
   readonly yearOptions = [1, 2, 3, 4];
+  get today(): string {
+    return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+  }
   /** Date and time halves per field; the model keeps the joined "YYYY-MM-DDTHH:mm[:ss]" value the API code expects. */
   parts: Record<TimeField, { date: string; time: string }> = this.splitAll(this.model);
   /** Selected study years 1–4. Empty = no restriction. */
@@ -130,6 +133,18 @@ export class EventEditorComponent implements OnChanges, OnDestroy {
     if (m.organizationUnitId === null) e['organizationUnitId'] = 'Vui lòng chọn đơn vị tổ chức.';
     const at = (v: string) => (v ? Date.parse(toEventTimestamp(v)) : NaN);
     const opens = at(m.registrationOpensAt), closes = at(m.registrationClosesAt), starts = at(m.startsAt), ends = at(m.endsAt);
+    const now = Date.now();
+    const draft = !this.event || this.event.status === 'DRAFT';
+    for (const field of this.timeFields) {
+      const value = at(m[field.key]);
+      const changed = !this.event || value !== Date.parse(this.event[field.key]);
+      if (Number.isFinite(value) && value < now && (draft || changed)
+          && !(draft && field.key === 'registrationOpensAt')) {
+        e[field.key] = 'Thời gian không được ở quá khứ.';
+      }
+    }
+    if (draft && Number.isFinite(opens) && opens < now && closes <= now)
+      e['registrationClosesAt'] = 'Đóng đăng ký phải sau thời điểm hiện tại.';
     if (Number.isNaN(opens)) e['registrationOpensAt'] = 'Vui lòng chọn ngày và giờ mở đăng ký.';
     if (Number.isNaN(closes)) e['registrationClosesAt'] = 'Vui lòng chọn ngày và giờ đóng đăng ký.';
     if (Number.isNaN(starts)) e['startsAt'] = 'Vui lòng chọn ngày và giờ bắt đầu.';

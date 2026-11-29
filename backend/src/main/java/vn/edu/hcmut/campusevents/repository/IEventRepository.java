@@ -19,7 +19,7 @@ public interface IEventRepository {
 
     boolean update(Event before, EventContent content);
 
-    boolean publish(Event before);
+    boolean publish(Event before, java.time.OffsetDateTime registrationOpensAt);
 
     int countParticipants(long eventId, String status);
 

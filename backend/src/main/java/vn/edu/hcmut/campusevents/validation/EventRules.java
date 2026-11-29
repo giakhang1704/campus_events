@@ -9,10 +9,32 @@ import vn.edu.hcmut.campusevents.model.EventContent;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.time.OffsetDateTime;
 
 /** Pure business rules, independent of HTTP and database access. */
 @Component
 public class EventRules {
+    /** Drafts open now when their chosen opening has passed; published history stays unchanged. */
+    public EventContent prepareTimes(Event before, EventContent content, OffsetDateTime now) {
+        boolean draft = before == null || before.status() == vn.edu.hcmut.campusevents.model.EventStatus.DRAFT;
+        var opens = draft && content.registrationOpensAt().isBefore(now) ? now : content.registrationOpensAt();
+        var next = new EventContent(content.title(), content.description(), content.location(), content.organizationUnitId(),
+                opens, content.registrationClosesAt(), content.startsAt(), content.endsAt(), content.capacity(),
+                content.departmentIds(), content.studyYears(), content.version());
+        Map<String, OffsetDateTime> values = Map.of("registrationOpensAt", opens,
+                "registrationClosesAt", next.registrationClosesAt(), "startsAt", next.startsAt(), "endsAt", next.endsAt());
+        Map<String, OffsetDateTime> old = before == null ? Map.of() : Map.of("registrationOpensAt", before.registrationOpensAt(),
+                "registrationClosesAt", before.registrationClosesAt(), "startsAt", before.startsAt(), "endsAt", before.endsAt());
+        Map<String, String> errors = new LinkedHashMap<>();
+        values.forEach((field, value) -> {
+            boolean changed = before == null || !value.isEqual(old.get(field));
+            if ((draft || changed) && value.isBefore(now)) errors.put(field, "Thời gian không được ở quá khứ.");
+        });
+        if (!errors.isEmpty()) throw new ApiException(400, "PAST_EVENT_TIME", "Vui lòng kiểm tra thời gian sự kiện.", errors);
+        validateContent(next);
+        return next;
+    }
+
     public void validateContent(EventContent content) {
         Map<String, String> fields = new LinkedHashMap<>();
         if (content.studyYears().stream().anyMatch(year -> year < 1 || year > 4))

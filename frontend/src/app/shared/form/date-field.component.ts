@@ -77,7 +77,7 @@ const CALENDAR_CELLS = 42;
         </div>
         <div class="cal-grid" role="group" [attr.aria-label]="'Tháng ' + (view().month + 1) + ' năm ' + view().year">
           @for (d of days(); track d.iso) {
-            <button type="button" [class.out]="!d.inMonth" [class.today]="d.iso === today" [class.on]="d.iso === value()"
+            <button type="button" [disabled]="!!minDate() && d.iso < minDate()" [class.out]="!d.inMonth" [class.today]="d.iso === today" [class.on]="d.iso === value()"
               [attr.aria-pressed]="d.iso === value()" [attr.aria-label]="ariaDay(d.iso)" (click)="pick(d.iso)">{{ d.day }}</button>
           }
         </div>
@@ -90,6 +90,7 @@ const CALENDAR_CELLS = 42;
 })
 export class DateFieldComponent implements OnChanges {
   readonly value = input('');
+  readonly minDate = input('');
   readonly label = input.required<string>();
   readonly invalid = input(false);
   readonly describedBy = input('');

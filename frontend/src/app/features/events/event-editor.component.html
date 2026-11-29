@@ -67,7 +67,7 @@
         <fieldset class="datetime" [attr.aria-describedby]="t.errorId">
           <legend>{{ t.label }}</legend>
           <div class="datetime-row">
-            <app-date-field [label]="t.label + ' – ngày'" [value]="parts[t.key].date" [invalid]="!!error(t.key, form)"
+            <app-date-field [label]="t.label + ' – ngày'" [value]="parts[t.key].date" [minDate]="today" [invalid]="!!error(t.key, form)"
               [describedBy]="t.errorId" (valueChange)="setPart(t.key, 'date', $event)" />
             <app-time-field [label]="t.label + ' – giờ'" [value]="parts[t.key].time" [invalid]="!!error(t.key, form)"
               [describedBy]="t.errorId" (valueChange)="setPart(t.key, 'time', $event)" />

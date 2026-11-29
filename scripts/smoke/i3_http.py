@@ -178,7 +178,10 @@ def main():
     assert sql(f"SELECT count(*) FROM campus.attendance_sessions WHERE event_id={e['id']} AND closed_at IS NULL;")=='1'
     # QR lifetime is always clipped to ends_at.
     now=datetime.now(timezone.utc)
-    short=create('clipped',registrationOpensAt=(now-timedelta(hours=2)).isoformat(),registrationClosesAt=(now-timedelta(hours=1)).isoformat(),startsAt=(now-timedelta(minutes=10)).isoformat(),endsAt=(now+timedelta(minutes=5)).isoformat())
+    short=create('clipped')
+    # Expired timestamps are test fixtures, not valid event-creation requests.
+    sql(f"UPDATE campus.events SET registration_opens_at=clock_timestamp()-interval '2 hours',registration_closes_at=clock_timestamp()-interval '1 hour',starts_at=clock_timestamp()-interval '10 minutes',ends_at=clock_timestamp()+interval '5 minutes' WHERE id={short['id']};")
+    short=organizer.call('GET',f"/events/{short['id']}")
     clipped=opening(short)
     assert datetime.fromisoformat(clipped['expiresAt'])==datetime.fromisoformat(short['endsAt'])
     print('PASS I3: close/reopen/replay, concurrent scans and edits, re-registration reset, stale admission conflict, restart persistence, expired-session replacement and ends_at clipping.',flush=True)
