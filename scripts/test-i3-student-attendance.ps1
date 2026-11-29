@@ -28,6 +28,8 @@ try {
  if ($LASTEXITCODE -ne 0) { throw 'Startup UI checks failed.' }
  & node scripts/smoke/local_debug_ui.cjs $PlaywrightModule
  if ($LASTEXITCODE -ne 0) { throw 'Local-debug form checks failed.' }
+ & node scripts/smoke/overflow_ui.cjs $PlaywrightModule
+ if ($LASTEXITCODE -ne 0) { throw 'Long-text layout checks failed.' }
 } finally {
  if ($uiProcess) { $uiProcess.Refresh(); if (!$uiProcess.HasExited) { Stop-Process -Id $uiProcess.Id } }
  [Environment]::SetEnvironmentVariable('I3_DETAIL_UI_BASE_URL', $previousBase, 'Process')

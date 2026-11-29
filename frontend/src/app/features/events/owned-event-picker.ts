@@ -81,7 +81,7 @@ export class OwnedEventPicker {
       </select>
     }
   `,
-  styles: `.event-select { min-width: 240px; }`,
+  styles: `:host { display: block; min-width: 0; max-width: 100%; } .event-select { min-width: 0; max-width: 100%; }`,
 })
 export class OwnedEventSelectComponent {
   protected readonly picker = inject(OwnedEventPicker);
