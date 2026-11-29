@@ -28,7 +28,7 @@ public class ReportCsvWriter {
         return value == null
                 ? ""
                 : value.withOffsetSameInstant(ZoneOffset.ofHours(7))
-                        .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
+                        .format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"));
     }
 
     private void row(StringBuilder output, Object... values) {
@@ -41,68 +41,43 @@ public class ReportCsvWriter {
 
     public byte[] write(EventReportResponse summary, List<AttendanceRow> rows) {
         var out = new StringBuilder("\ufeff");
-        row(
-                out,
-                "event_id",
-                "event_title",
-                "generated_at",
-                "has_ended",
-                "registered_count",
-                "present_count",
-                "absent_count",
-                "attendance_rate_percent",
-                "registration_id",
-                "student_code",
-                "full_name",
-                "email",
-                "department",
-                "study_year",
-                "registration_status",
-                "attendance_state",
-                "recorded_at",
-                "method");
-        if (rows.isEmpty())
-            row(
-                    out,
-                    summary.eventId(),
-                    summary.title(),
-                    time(summary.generatedAt()),
-                    summary.hasEnded(),
-                    summary.registeredCount(),
-                    summary.presentCount(),
-                    summary.absentCount(),
-                    summary.attendanceRate(),
-                    "",
-                    "",
-                    "",
-                    "",
-                    "",
-                    "",
-                    "",
-                    "",
-                    "",
-                    "");
-        for (var r : rows)
-            row(
-                    out,
-                    summary.eventId(),
-                    summary.title(),
-                    time(summary.generatedAt()),
-                    summary.hasEnded(),
-                    summary.registeredCount(),
-                    summary.presentCount(),
-                    summary.absentCount(),
-                    summary.attendanceRate(),
-                    r.registrationId(),
-                    r.studentCode(),
-                    r.fullName(),
-                    r.email(),
-                    r.department(),
-                    r.studyYear(),
-                    r.registrationStatus(),
-                    r.attendanceState(),
-                    time(r.recordedAt()),
-                    r.method());
+        row(out, "TỔNG QUAN SỰ KIỆN");
+        row(out, "Sự kiện", summary.title());
+        row(out, "Kết thúc", time(summary.endsAt()));
+        row(out, "Múi giờ", "Giờ Việt Nam (UTC+07:00)");
+        row(out, "Đăng ký chính thức", summary.registeredCount());
+        row(out, "Danh sách chờ", summary.waitingCount());
+        row(out, "Đã hủy", summary.cancelledCount());
+        row(out, "Có mặt", summary.presentCount());
+        row(out, "Chưa ghi nhận", summary.notRecordedCount());
+        row(out, "Vắng", summary.absentCount() == null ? "Chưa xác định" : summary.absentCount());
+        row(out, "Tỷ lệ có mặt (%)", summary.attendanceRate() == null ? "Không áp dụng" : summary.attendanceRate());
+        row(out);
+        row(out, "DANH SÁCH SINH VIÊN");
+        row(out, "MSSV", "Họ và tên", "Email", "Khoa", "Năm học",
+                "Trạng thái đăng ký", "Kết quả điểm danh", "Thời gian điểm danh", "Phương thức");
+        for (var r : rows) {
+            boolean applicable = !"NOT_APPLICABLE".equals(r.attendanceState());
+            row(out, r.studentCode(), r.fullName(), r.email(), r.department(), r.studyYear(),
+                    label(r.registrationStatus()), label(r.attendanceState()),
+                    applicable ? time(r.recordedAt()) : "", applicable ? label(r.method()) : "");
+        }
         return out.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    private String label(String value) {
+        if (value == null) return "";
+        return switch (value) {
+            case "REGISTERED" -> "Đã đăng ký";
+            case "WAITLISTED" -> "Danh sách chờ";
+            case "CANCELLED" -> "Đã hủy";
+            case "PRESENT" -> "Có mặt";
+            case "NOT_RECORDED" -> "Chưa ghi nhận";
+            case "ABSENT" -> "Vắng";
+            case "NOT_APPLICABLE" -> "Không áp dụng";
+            case "MANUAL" -> "Thủ công";
+            case "SYSTEM" -> "";
+            default -> value;
+        };
     }
 }

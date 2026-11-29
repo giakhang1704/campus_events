@@ -37,8 +37,12 @@ function csvRows(buffer) {
     else if (c === '\n' && !quoted) { row.push(cell.replace(/\r$/, '')); rows.push(row); row = []; cell = ''; }
     else cell += c;
   }
-  const [headers, ...data] = rows;
-  return data.map((values) => Object.fromEntries(headers.map((h, i) => [h, values[i]])));
+  const index = rows.findIndex((r) => r[0] === 'MSSV');
+  assert.ok(index >= 0);
+  const headers = rows[index];
+  const result = rows.slice(index + 1).filter((r) => r.length > 1).map((values) => Object.fromEntries(headers.map((h, i) => [h, values[i]])));
+  result.summary = Object.fromEntries(rows.slice(0, index).filter((r) => r.length === 2));
+  return result;
 }
 
 function endEvent(eventId) {
@@ -122,9 +126,10 @@ function endEvent(eventId) {
     assert.match(page.url(), /page=2/);
     const fullCsv = await download('registered.csv');
     assert.equal(fullCsv.rows.length, 21);
-    assert.ok(fullCsv.rows.every((r) => r.registration_status === 'REGISTERED' && r.present_count === '2'));
-    assert.match(fullCsv.rows[0].generated_at, /\+07:00$/);
-    assert.equal(fullCsv.rows[0].event_title, event.title);
+    assert.ok(fullCsv.rows.every((r) => r['Trạng thái đăng ký'] === 'Đã đăng ký'));
+    assert.equal(fullCsv.rows.summary['Có mặt'], '2');
+    assert.match(fullCsv.rows.summary['Múi giờ'], /UTC\+07:00/);
+    assert.equal(fullCsv.rows.summary['Sự kiện'], event.title);
     pass('pagination and full CSV download with Vietnamese text, quotes, BOM and +07:00');
 
     await filter.selectOption('ALL');
@@ -135,9 +140,9 @@ function endEvent(eventId) {
     const allCsv = await download('all.csv');
     assert.equal(new URL(allCsv.response.url()).searchParams.get('status'), '');
     assert.equal(allCsv.rows.length, 23);
-    const old = allCsv.rows.find((r) => r.registration_status === 'CANCELLED');
-    assert.equal(old.attendance_state, 'NOT_APPLICABLE');
-    assert.equal(old.full_name, `'${cancelled.fullName}`);
+    const old = allCsv.rows.find((r) => r['Trạng thái đăng ký'] === 'Đã hủy');
+    assert.equal(old['Kết quả điểm danh'], 'Không áp dụng');
+    assert.equal(old['Họ và tên'], `'${cancelled.fullName}`);
     pass('ALL sends status=; cancelled PRESENT evidence excluded; CSV formula protection');
 
     await filter.selectOption('WAITLISTED');
@@ -160,9 +165,9 @@ function endEvent(eventId) {
     const emptyDownload = await pendingEmpty;
     await emptyDownload.saveAs(path.join(artifacts, 'empty.csv'));
     const emptyRows = csvRows(fs.readFileSync(path.join(artifacts, 'empty.csv')));
-    assert.equal(emptyRows.length, 1);
-    assert.equal(emptyRows[0].attendance_rate_percent, '');
-    assert.equal(emptyRows[0].registration_id, '');
+    assert.equal(emptyRows.length, 0);
+    assert.equal(emptyRows.summary['Tỷ lệ có mặt (%)'], 'Không áp dụng');
+    assert.ok(!fs.readFileSync(path.join(artifacts, 'empty.csv'), 'utf8').includes('registration_id'));
     pass('empty event, null rate and summary-only CSV');
 
     // Network/error UX and a delayed old event response; successful fixtures above use real APIs.
@@ -251,8 +256,8 @@ function endEvent(eventId) {
     await row(students[2]).getByText('Vắng', { exact: true }).waitFor();
     assert.deepEqual(await statValues(), ['21', '2', '19', '9,5%']);
     const ended = await download('ended.csv');
-    assert.equal(ended.rows.filter((r) => r.attendance_state === 'ABSENT').length, 19);
-    assert.ok(ended.rows.every((r) => r.has_ended === 'true' && r.absent_count === '19'));
+    assert.equal(ended.rows.filter((r) => r['Kết quả điểm danh'] === 'Vắng').length, 19);
+    assert.equal(ended.rows.summary['Vắng'], '19');
     pass('after ends_at: correct absence labels and CSV counts');
 
     // Permission checks include direct API calls, outside the Angular route guard.

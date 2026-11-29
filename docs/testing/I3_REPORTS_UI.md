@@ -14,7 +14,7 @@ docker compose up --build -d --wait
 
 Mở http://localhost:4200, đăng nhập bằng tài khoản **Organizer** của môi trường local rồi chọn **Báo cáo** trên thanh điều hướng. Tài khoản được hướng dẫn trong README gốc; không lưu mật khẩu thật trong tài liệu. Route: `/reports?event=<id>`.
 
-Sự kiện phải đã công bố và thuộc Organizer hiện tại. Nếu chưa có sự kiện, trang có liên kết đến Sự kiện quản lý. Có thể xem báo cáo sự kiện chưa có sinh viên: các số đếm bằng 0, tỷ lệ không áp dụng và CSV có một dòng tổng quan.
+Sự kiện phải đã công bố và thuộc Organizer hiện tại. Nếu chưa có sự kiện, trang có liên kết đến Sự kiện quản lý. Có thể xem báo cáo sự kiện chưa có sinh viên: các số đếm bằng 0, tỷ lệ không áp dụng và CSV có phần tổng quan và tiêu đề danh sách, không có dòng sinh viên.
 
 Nếu chỉ sửa giao diện trên host, dùng backend Docker đang chạy:
 
@@ -62,7 +62,7 @@ Các tình huống sử dụng backend thật gồm tạo/công bố sự kiện
 | Sau kết thúc | 19 vắng, CSV phản ánh đúng |
 | Trang 2 rồi tải CSV | CSV có đủ 21 lượt chính thức |
 | ALL | Gửi `status=`; đủ 23 lượt, người chờ/hủy không áp dụng |
-| CSV có tiếng Việt, dấu phẩy, dấu ngoặc kép và tên bắt đầu bằng `=` | BOM, escape, chống công thức và +07:00 được giữ |
+| CSV có tiếng Việt, dấu phẩy, dấu ngoặc kép và tên bắt đầu bằng `=` | BOM, escape, chống công thức và giờ Việt Nam được giữ |
 | Sự kiện chưa có đăng ký | 0 lượt, tỷ lệ không áp dụng, CSV chỉ có tổng quan |
 | Đổi bộ lọc, tải lại trang, Back | URL và dữ liệu khớp nhau |
 | API lỗi rồi thử lại | Không hiển thị số cũ như dữ liệu hiện tại; tải lại thành công |
