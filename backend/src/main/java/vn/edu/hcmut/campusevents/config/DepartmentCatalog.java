@@ -18,8 +18,7 @@ public final class DepartmentCatalog {
                     new Definition("TRANS", "Khoa Kỹ thuật Giao thông"),
                     new Definition("IEM", "Khoa Quản lý Công nghiệp"),
                     new Definition("GEO_PET", "Khoa Kỹ thuật Địa chất và Dầu khí"),
-                    new Definition("ENV", "Khoa Môi trường và Tài nguyên"),
-                    new Definition("PFIEV", "CT KỸ SƯ CHẤT LƯỢNG CAO PFIEV"));
+                    new Definition("ENV", "Khoa Môi trường và Tài nguyên"));
 
     private static final List<String> CODES = ENTRIES.stream().map(Definition::code).toList();
 

@@ -85,10 +85,10 @@ def main():
         'Khoa Kỹ thuật Hoá học', 'Khoa Khoa học và Kỹ thuật Máy tính',
         'Khoa Công nghệ Vật liệu', 'Khoa Khoa học Ứng dụng', 'Khoa Kỹ thuật Giao thông',
         'Khoa Quản lý Công nghiệp', 'Khoa Kỹ thuật Địa chất và Dầu khí',
-        'Khoa Môi trường và Tài nguyên', 'CT KỸ SƯ CHẤT LƯỢNG CAO PFIEV'
+        'Khoa Môi trường và Tài nguyên'
     ]
     assert [department['name'] for department in departments] == expected_departments
-    assert len({department['id'] for department in departments}) == 12
+    assert len({department['id'] for department in departments}) == 11
     assert 'ECON' not in {department['code'] for department in departments}
     units = anonymous.call('GET', '/catalog/organization-units')
     suffix = uuid.uuid4().hex[:10]

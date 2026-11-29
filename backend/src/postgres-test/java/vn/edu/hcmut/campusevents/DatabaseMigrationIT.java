@@ -39,7 +39,7 @@ class DatabaseMigrationIT {
     @Test void emptyDatabaseMigratesAndRestartIsIdempotent() {
         DatabaseMigrationConfig.migrate(flyway, false);
         assertEquals(15, new JdbcEnvironmentRepository(jdbc).countTables());
-        assertEquals("2", flyway.info().current().getVersion().getVersion());
+        assertEquals(0, flyway.info().pending().length);
         jdbc.update("INSERT INTO campus.organization_units(name) VALUES ('Keep this unit')");
         DatabaseMigrationConfig.migrate(flyway, false);
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM campus.organization_units", Integer.class));
@@ -52,7 +52,7 @@ class DatabaseMigrationIT {
         assertNull(jdbc.queryForObject("SELECT to_regclass('campus.flyway_schema_history')::text", String.class));
         DatabaseMigrationConfig.migrate(flyway, true);
         assertEquals("Keep this unit", jdbc.queryForObject("SELECT name FROM campus.organization_units WHERE id=1", String.class));
-        assertEquals("2", flyway.info().current().getVersion().getVersion());
+        assertEquals(0, flyway.info().pending().length);
         assertEquals(15, new JdbcEnvironmentRepository(jdbc).countTables());
     }
 
