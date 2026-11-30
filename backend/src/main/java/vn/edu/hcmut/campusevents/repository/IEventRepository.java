@@ -7,6 +7,13 @@ import java.util.List;
 import java.util.Optional;
 
 public interface IEventRepository {
+    /** Acquire before event/user row locks in schedule-changing transactions. */
+    void lockSchedules();
+
+    boolean studentScheduleConflict(long studentId, Event event);
+
+    boolean participantScheduleConflict(long eventId, EventContent content);
+
     Optional<Event> find(long id, boolean forUpdate);
 
     Optional<Event> findPublished(long id);

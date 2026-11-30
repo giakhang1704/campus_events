@@ -93,6 +93,7 @@ public class EventServiceImpl implements IEventService {
 
     @Transactional
     public Event update(AuthPrincipal actor, long id, EventContent content) {
+        events.lockSchedules();
         Event before = owned(actor, id, true);
         auth.requireActiveOrganizer(actor);
         rules.requireVersion(before, content.version());
@@ -103,6 +104,11 @@ public class EventServiceImpl implements IEventService {
                 content,
                 events.countParticipants(id, "REGISTERED"),
                 events.countParticipants(id, "WAITLISTED"));
+        if ((!before.startsAt().isEqual(content.startsAt()) || !before.endsAt().isEqual(content.endsAt()))
+                && events.participantScheduleConflict(id, content))
+            throw new ApiException(409, "PARTICIPANT_SCHEDULE_CONFLICT",
+                    "Không thể đổi thời gian: có sinh viên đã đăng ký sự kiện khác trùng giờ.",
+                    Map.of("startsAt", "Thời gian mới trùng lịch của sinh viên đã đăng ký."));
         if (!events.update(before, content)) throw versionConflict();
         Event after = events.find(id, false).orElseThrow();
         if (rules.importantChange(before, content)) email.eventChanged(before, after);

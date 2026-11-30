@@ -202,6 +202,8 @@ def main():
     finally:sql('DROP TRIGGER i3_fail_audit ON campus.attendance_history; DROP FUNCTION campus.i3_fail_audit();')
     check(clients[3],fault,fs)
     assert len(history(fault,fr))==1
+    # Release this student's booking before the later overlapping QR-expiry scenario.
+    cancel(clients[3],fault,fr)
     provisional=report(e)
     assert provisional['registeredCount']==3 and provisional['presentCount']==1 and provisional['notRecordedCount']==2
     assert provisional['attendanceRate']==33.3 and provisional['absentCount'] is None and not provisional['hasEnded']

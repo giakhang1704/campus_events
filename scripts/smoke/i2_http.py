@@ -46,12 +46,17 @@ def main():
     s = [item[0] for item in students]
     uid = [item[1]['id'] for item in students]
 
+    event_number = 0
     def create(title='I2', capacity=1, publish=True, **overrides):
+        nonlocal event_number
+        event_number += 1
+        # Reused students need distinct event windows; overlap cases have dedicated tests.
+        offset = 4 * event_number
         now = datetime.now(timezone(timedelta(hours=7)))
         body = dict(title=title+' '+suffix, description='I2 acceptance', location='Phòng A <BK>',
             organizationUnitId=unit, registrationOpensAt=(now-timedelta(days=1)).isoformat(),
             registrationClosesAt=(now+timedelta(hours=1)).isoformat(),
-            startsAt=(now+timedelta(hours=2)).isoformat(), endsAt=(now+timedelta(hours=4)).isoformat(),
+            startsAt=(now+timedelta(hours=offset)).isoformat(), endsAt=(now+timedelta(hours=offset+2)).isoformat(),
             capacity=capacity, departmentIds=[], studyYears=[])
         body.update(overrides)
         event = organizer.call('POST', '/events', body, expected=201)

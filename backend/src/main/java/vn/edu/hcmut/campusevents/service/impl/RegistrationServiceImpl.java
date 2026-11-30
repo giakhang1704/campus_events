@@ -50,6 +50,7 @@ public class RegistrationServiceImpl implements IRegistrationService {
     @Override
     @Transactional
     public RegistrationResult register(AuthPrincipal actor, long eventId) {
+        events.lockSchedules();
         Event event = event(eventId, true);
         User user = auth.requireActiveStudent(actor);
         var existing = registrations.find(eventId, user.id());
@@ -57,6 +58,9 @@ public class RegistrationServiceImpl implements IRegistrationService {
             return new RegistrationResult(registrations.response(eventId, user.id()), false);
         rules.requireOpen(event, registrations.now());
         rules.requireEligible(event, user);
+        if (events.studentScheduleConflict(user.id(), event))
+            throw new ApiException(409, "SCHEDULE_CONFLICT",
+                    "Bạn đã đăng ký một sự kiện trùng thời gian diễn ra. Vui lòng kiểm tra lịch hoặc hủy đăng ký sự kiện kia trước.");
         // Older eligible waiters get available seats before a new applicant does.
         waitlist.promote(event);
         // A long queue must not let this applicant cross the registration deadline.
@@ -83,6 +87,7 @@ public class RegistrationServiceImpl implements IRegistrationService {
     @Override
     @Transactional
     public RegistrationResponse cancel(AuthPrincipal actor, long eventId, int version) {
+        events.lockSchedules();
         Event event = event(eventId, true);
         User user = auth.requireActiveStudent(actor);
         Registration before =

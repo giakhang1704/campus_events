@@ -22,6 +22,44 @@ public class JdbcEventRepository implements IEventRepository {
         this.named = new NamedParameterJdbcTemplate(jdbc);
     }
 
+    /** A transaction-scoped lock serializes admission and rescheduling across different events.
+     * A per-event lock alone cannot protect one student's bookings across two events.
+     * Global serialization is deliberate for the MVP; reads remain concurrent.
+     */
+    @Override
+    @org.springframework.transaction.annotation.Transactional(
+            propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void lockSchedules() {
+        jdbc.queryForObject("SELECT pg_advisory_xact_lock(3011002)", (rs, row) -> true);
+    }
+
+    @Override
+    public boolean studentScheduleConflict(long studentId, Event event) {
+        return jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1 FROM campus.registrations r
+                    JOIN campus.events e ON e.id=r.event_id
+                    WHERE r.student_id=? AND r.status='REGISTERED'
+                      AND e.status='PUBLISHED' AND e.id<>?
+                      AND e.starts_at < ? AND ? < e.ends_at
+                )
+                """, Boolean.class, studentId, event.id(), event.endsAt(), event.startsAt());
+    }
+
+    @Override
+    public boolean participantScheduleConflict(long eventId, EventContent content) {
+        return jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1 FROM campus.registrations mine
+                    JOIN campus.registrations other ON other.student_id=mine.student_id
+                    JOIN campus.events e ON e.id=other.event_id
+                    WHERE mine.event_id=? AND mine.status='REGISTERED'
+                      AND other.status='REGISTERED' AND other.event_id<>mine.event_id
+                      AND e.status='PUBLISHED' AND e.starts_at < ? AND ? < e.ends_at
+                )
+                """, Boolean.class, eventId, content.endsAt(), content.startsAt());
+    }
+
     public Optional<Event> find(long id, boolean forUpdate) {
         var rows =
                 jdbc.query(

@@ -32,6 +32,7 @@ public class WaitlistServiceImpl implements IWaitlistService {
     public int promote(Event event) {
         if (event.status() != EventStatus.PUBLISHED
                 || !registrations.now().isBefore(event.startsAt())) return 0;
+        events.lockSchedules();
         int seats = event.capacity() - events.countParticipants(event.id(), "REGISTERED"),
                 promoted = 0;
         if (seats <= 0) return 0;
@@ -41,6 +42,11 @@ public class WaitlistServiceImpl implements IWaitlistService {
                     || !candidate.accountStatus().equals("ACTIVE")
                     || !rules.eligible(event, candidate.departmentId(), candidate.studyYear())) {
                 registrations.recordSkip(candidate.registration(), event.version());
+                continue;
+            }
+            if (events.studentScheduleConflict(candidate.registration().studentId(), event)) {
+                registrations.history(candidate.registration(), null, "SKIP", "WAITLISTED",
+                        "Schedule conflict with another registered event");
                 continue;
             }
             Registration after = registrations.promote(candidate.registration());
