@@ -29,14 +29,17 @@ public class EmailTemplate {
             case "REGISTRATION_CONFIRMED" -> "Đăng ký sự kiện thành công";
             case "WAITLIST_PROMOTED" -> "Bạn đã có suất tham gia";
             case "EVENT_CHANGED" -> "Cập nhật thông tin sự kiện";
+            case "EVENT_CANCELLED" -> "Thông báo hủy sự kiện";
             default -> throw new EmailDeliveryException("UNSUPPORTED_EMAIL_KIND", false);
         };
         String intro = switch (message.kind()) {
             case "REGISTRATION_CONFIRMED" -> "Bạn đã đăng ký thành công sự kiện dưới đây.";
             case "WAITLIST_PROMOTED" -> "Bạn đã được chuyển từ danh sách chờ sang danh sách tham gia chính thức.";
+            case "EVENT_CANCELLED" -> "Người tổ chức đã hủy sự kiện dưới đây. Đăng ký của bạn đã được hủy; bạn không cần đến tham dự.";
             default -> "Thông tin sự kiện bạn đăng ký đã được cập nhật.";
         };
         String status = switch (p.path("registrationStatus").asText()) {
+            case "CANCELLED" -> "Đã hủy";
             case "WAITLISTED" -> "Đang trong danh sách chờ";
             case "REGISTERED" -> "Đăng ký chính thức";
             default -> message.kind().equals("EVENT_CHANGED") ? "Xem trạng thái hiện tại trên BKevent" : "Đăng ký chính thức";
@@ -66,7 +69,7 @@ public class EmailTemplate {
             optionalTime(previous, text, p, "previousRegistrationClosesAt", "Đóng đăng ký trước");
             changes = "<p style='margin:18px 0 8px;font-size:14px'><strong>Thông tin trước thay đổi:</strong></p><p style='margin:0;font-size:14px;line-height:22px'>" + previous + "</p>";
         }
-        String note = "Bạn có thể hủy đăng ký trên BKevent trước giờ bắt đầu.";
+        String note = message.kind().equals("EVENT_CANCELLED") ? "Sự kiện đã hủy. Vui lòng theo dõi BKevent để xem các sự kiện khác." : "Bạn có thể hủy đăng ký chậm nhất 6 giờ trước khi sự kiện bắt đầu.";
         text.append("\n").append(note).append("\n\nChi tiết sự kiện: ").append(link)
                 .append("\n\nThân mến,\nBKevent\nGiờ Việt Nam (UTC+07:00).\n");
         String html = """

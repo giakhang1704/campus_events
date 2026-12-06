@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
 import { ApiError } from '../../core/api';
 import { IconComponent } from '../../shared/icon/icon.component';
 import { ToastService } from '../../shared/toast/toast.service';
@@ -49,17 +49,17 @@ import { RegistrationState, STATUS_BADGE, statusSince } from './registration.mod
             <p>{{ r.status === 'WAITLISTED' ? 'Rời danh sách chờ? Nếu đăng ký lại, bạn sẽ xếp cuối hàng chờ.' : 'Hủy đăng ký? Chỗ của bạn sẽ được chuyển cho người đang chờ.' }}</p>
             <div class="actions">
               <button type="button" class="small" [disabled]="busy()" (click)="confirming.set(false)">Giữ lại</button>
-              <button type="button" class="small danger" [disabled]="busy()" (click)="cancel()">
+              <button type="button" class="small danger" [disabled]="busy() || cancelClosed()" (click)="cancel()">
                 {{ busy() ? 'Đang hủy…' : 'Xác nhận hủy' }}
               </button>
             </div>
           </div>
         } @else {
-          <button type="button" class="block gap-top" [disabled]="busy() || started()" (click)="confirming.set(true)">
+          <button type="button" class="block gap-top" [disabled]="busy() || cancelClosed()" (click)="confirming.set(true)">
             {{ r.status === 'WAITLISTED' ? 'Rời danh sách chờ' : 'Hủy đăng ký' }}
           </button>
-          @if (started()) {
-            <p class="muted small-text gap-top">Sự kiện đã bắt đầu nên không thể hủy.</p>
+          @if (cancelClosed()) {
+            <p class="muted small-text gap-top">Chỉ được hủy đăng ký chậm nhất 6 giờ trước khi sự kiện bắt đầu.</p>
           }
         }
       } @else {
@@ -110,7 +110,9 @@ export class RegistrationPanelComponent {
     const r = this.state()?.registration;
     return r && r.status !== 'CANCELLED' ? r : null;
   });
-  protected readonly started = computed(() => Date.now() >= Date.parse(this.event().startsAt));
+  private readonly now = signal(Date.now());
+  protected readonly cancelClosed = computed(() => this.now() > Date.parse(this.event().startsAt) - 6 * 3600000);
+  protected readonly started = computed(() => this.now() >= Date.parse(this.event().startsAt));
   protected readonly canRegister = computed(() => {
     const s = this.state();
     return !!s && s.eligible && s.registrationOpen && !this.started();
@@ -141,6 +143,8 @@ export class RegistrationPanelComponent {
   });
 
   constructor() {
+    const clock = setInterval(() => this.now.set(Date.now()), 1000);
+    inject(DestroyRef).onDestroy(() => clearInterval(clock));
     effect(() => void this.load(this.eventId()));
   }
 

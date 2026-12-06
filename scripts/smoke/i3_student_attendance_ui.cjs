@@ -116,6 +116,10 @@ const mine = (id) => {
     await badge('Có mặt');
     pass('QR result persists on reload; timestamp uses Vietnam time on a UTC device');
 
+    // Legacy attendance is preserved even when an imported event is outside the cancellation cutoff.
+    events.set(1, makeEvent(1, { registrationClosesAt: at(360), startsAt: at(420), endsAt: at(480) }));
+    await page.reload();
+    await badge('Có mặt');
     let started, release;
     const pendingStarted = new Promise((resolve) => { started = resolve; });
     const gate = new Promise((resolve) => { release = resolve; });
@@ -133,6 +137,9 @@ const mine = (id) => {
     assert.equal(records.get(1).result, 'PRESENT', 'old evidence still exists in the API fixture');
     pass('cancel hides old PRESENT and ignores a delayed attendance response');
 
+    events.set(1, makeEvent(1));
+    await page.reload();
+    await badge('Đã hủy đăng ký');
     await page.getByRole('button', { name: 'Đăng ký lại', exact: true }).click();
     await badge('Chưa ghi nhận');
     assert.equal(await panel().getByText('Có mặt', { exact: true }).count(), 0);

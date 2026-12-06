@@ -1,4 +1,4 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
@@ -31,6 +31,8 @@ export class OrganizerEventsComponent {
   readonly catalogsReady = signal(false);
   readonly hasNext = signal(false);
   readonly editing = signal<CampusEvent | null | undefined>(undefined);
+  readonly cancelling = signal<CampusEvent | null>(null);
+  readonly now = signal(Date.now());
   readonly publishing = signal<CampusEvent | null>(null);
   readonly displayTime = formatDateTime;
   readonly time = formatTime;
@@ -49,6 +51,8 @@ export class OrganizerEventsComponent {
   );
 
   constructor() {
+    const clock = setInterval(() => this.now.set(Date.now()), 1000);
+    inject(DestroyRef).onDestroy(() => clearInterval(clock));
     effect(() => {
       this.page = this.urlPage();
       void this.load();
@@ -87,6 +91,27 @@ export class OrganizerEventsComponent {
     }
   }
 
+  canModify(event: CampusEvent): boolean {
+    return event.status !== 'CANCELLED' && this.now() <= Date.parse(event.startsAt) - 6 * 3600000;
+  }
+
+  async cancelEvent(): Promise<void> {
+    const event = this.cancelling();
+    if (!event || this.busy()) return;
+    this.busy.set(true);
+    try {
+      await this.events.cancel(event);
+      this.cancelling.set(null);
+      this.messageTone.set('success');
+      this.message.set('Đã hủy sự kiện và các lượt đăng ký.');
+      await this.load();
+    } catch (error) {
+      this.messageTone.set('warn');
+      this.message.set(error instanceof Error ? error.message : 'Không hủy được sự kiện.');
+      this.cancelling.set(null);
+    } finally { this.busy.set(false); }
+  }
+
   async edit(event: CampusEvent): Promise<void> {
     this.busy.set(true);
     this.message.set('');
@@ -122,6 +147,7 @@ export class OrganizerEventsComponent {
   }
 
   startCreate(): void {
+    this.cancelling.set(null);
     this.publishing.set(null);
     this.message.set('');
     this.editing.set(null);

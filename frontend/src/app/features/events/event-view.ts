@@ -9,7 +9,7 @@ import { CampusEvent } from './event.models';
 // ── Registration window (what students see) ──────────────────────────────────
 
 /** Where "now" falls on the event's timeline. */
-export type RegistrationWindow = 'UPCOMING' | 'OPEN' | 'CLOSED' | 'FINISHED';
+export type RegistrationWindow = 'UPCOMING' | 'OPEN' | 'CLOSED' | 'FINISHED' | 'CANCELLED';
 
 /**
  * The event's timeline is: registration opens → registration closes → event starts → event ends.
@@ -20,6 +20,7 @@ export type RegistrationWindow = 'UPCOMING' | 'OPEN' | 'CLOSED' | 'FINISHED';
  * `now` is a parameter so the rule can be tested with any moment.
  */
 export function registrationWindow(event: CampusEvent, now = Date.now()): RegistrationWindow {
+  if (event.status === 'CANCELLED') return 'CANCELLED';
   if (now >= Date.parse(event.endsAt)) return 'FINISHED';
   if (now < Date.parse(event.registrationOpensAt)) return 'UPCOMING';
   if (now < Date.parse(event.registrationClosesAt)) return 'OPEN';
@@ -28,6 +29,7 @@ export function registrationWindow(event: CampusEvent, now = Date.now()): Regist
 
 /** Badge text and colour class for each window (empty class = the default green badge). */
 export const WINDOW_BADGE: Record<RegistrationWindow, { label: string; css: string }> = {
+  CANCELLED: { label: 'Sự kiện đã hủy', css: 'red' },
   UPCOMING: { label: 'Sắp mở đăng ký', css: 'blue' },
   OPEN: { label: 'Đang nhận đăng ký', css: '' },
   CLOSED: { label: 'Đã đóng đăng ký', css: 'amber' },
@@ -36,10 +38,10 @@ export const WINDOW_BADGE: Record<RegistrationWindow, { label: string; css: stri
 
 // ── Status for organizers ────────────────────────────────────────────────────
 
-export type OrganizerStatus = 'DRAFT' | 'OPEN' | 'CLOSED' | 'PUBLISHED' | 'FINISHED';
+export type OrganizerStatus = 'DRAFT' | 'OPEN' | 'CLOSED' | 'PUBLISHED' | 'FINISHED' | 'CANCELLED';
 
 /**
- * The database only stores DRAFT or PUBLISHED. For a published event the organizer sees the
+ * The database stores DRAFT, PUBLISHED or CANCELLED. For a published event the organizer sees the
  * same timeline states as students (OPEN, CLOSED, FINISHED), and "Đã công bố" before registration opens.
  */
 export function organizerStatus(event: CampusEvent, now = Date.now()): OrganizerStatus {
@@ -50,6 +52,7 @@ export function organizerStatus(event: CampusEvent, now = Date.now()): Organizer
 
 /** Same colours as WINDOW_BADGE: green open, amber closed, blue published, gray draft, dark gray over. */
 export const ORGANIZER_BADGE: Record<OrganizerStatus, { label: string; css: string }> = {
+  CANCELLED: { label: 'Đã hủy', css: 'badge red' },
   OPEN: { label: 'Đang nhận đăng ký', css: 'badge' },
   CLOSED: { label: 'Đã đóng đăng ký', css: 'badge amber' },
   PUBLISHED: { label: 'Đã công bố', css: 'badge blue' },

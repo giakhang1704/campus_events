@@ -91,7 +91,7 @@ public class SecurityConfig {
                                         .requestMatchers(
                                                 HttpMethod.POST,
                                                 "/api/events",
-                                                "/api/events/*/publish")
+                                                "/api/events/*/publish", "/api/events/*/cancel")
                                         .hasRole("ORGANIZER")
                                         .requestMatchers(HttpMethod.PATCH, "/api/events/*")
                                         .hasRole("ORGANIZER")

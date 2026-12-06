@@ -31,6 +31,10 @@ export class EventApi {
     return this.api.request('/events/' + id, 'PATCH', content);
   }
 
+  cancel(event: CampusEvent): Promise<CampusEvent> {
+    return this.api.request('/events/' + event.id + '/cancel', 'POST', { version: event.version });
+  }
+
   publish(event: CampusEvent): Promise<CampusEvent> {
     return this.api.request('/events/' + event.id + '/publish', 'POST', { version: event.version });
   }

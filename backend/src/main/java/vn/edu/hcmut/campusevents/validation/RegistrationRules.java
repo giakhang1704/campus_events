@@ -28,9 +28,9 @@ public class RegistrationRules {
     }
 
     public void requireBeforeStart(Event event, OffsetDateTime now) {
-        if (!now.isBefore(event.startsAt()))
+        if (now.isAfter(event.startsAt().minusHours(6)))
             throw new ApiException(
-                    409, "EVENT_STARTED", "Sự kiện đã bắt đầu; không thể hủy đăng ký.");
+                    409, "CANCELLATION_CLOSED", "Chỉ được hủy đăng ký chậm nhất 6 giờ trước khi sự kiện bắt đầu.");
     }
 
     public void requireEligible(Event event, User user) {

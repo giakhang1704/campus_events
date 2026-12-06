@@ -52,14 +52,14 @@ class RegistrationRulesTest {
     }
 
     @Test
-    void cancellationIsAllowedOnlyStrictlyBeforeStart() {
+    void cancellationDeadlineIncludesExactlySixHoursBeforeStart() {
         var event = event(1, EventStatus.PUBLISHED);
-        assertDoesNotThrow(() -> rules.requireBeforeStart(event, event.startsAt().minusNanos(1)));
+        assertDoesNotThrow(() -> rules.requireBeforeStart(event, event.startsAt().minusHours(6)));
         assertEquals(
-                "EVENT_STARTED",
+                "CANCELLATION_CLOSED",
                 assertThrows(
                                 ApiException.class,
-                                () -> rules.requireBeforeStart(event, event.startsAt()))
+                                () -> rules.requireBeforeStart(event, event.startsAt().minusHours(6).plusNanos(1)))
                         .code);
     }
 }

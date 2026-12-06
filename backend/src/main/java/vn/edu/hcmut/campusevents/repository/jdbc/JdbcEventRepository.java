@@ -72,7 +72,7 @@ public class JdbcEventRepository implements IEventRepository {
     public Optional<Event> findPublished(long id) {
         var rows =
                 jdbc.query(
-                        "SELECT * FROM campus.events WHERE id=? AND status='PUBLISHED'",
+                        "SELECT * FROM campus.events WHERE id=? AND published_at IS NOT NULL AND status IN ('PUBLISHED','CANCELLED')",
                         new EventRowMapper(),
                         id);
         return withRestrictions(rows).stream().findFirst();
@@ -155,6 +155,16 @@ WHERE id=? AND organizer_id=? AND version=?
         return changed == 1;
     }
 
+    public boolean cancel(Event before) {
+        int changed = jdbc.update("""
+                UPDATE campus.events SET status='CANCELLED',version=version+1,updated_at=clock_timestamp()
+                WHERE id=? AND organizer_id=? AND version=? AND status IN ('DRAFT','PUBLISHED')
+                  AND starts_at >= clock_timestamp()+interval '6 hours'
+                """, before.id(), before.organizerId(), before.version());
+        if (changed == 1) jdbc.update("UPDATE campus.attendance_sessions SET closed_at=clock_timestamp(),closed_by=? WHERE event_id=? AND closed_at IS NULL",before.organizerId(),before.id());
+        return changed == 1;
+    }
+
     public boolean publish(Event before, java.time.OffsetDateTime registrationOpensAt) {
         return jdbc.update(
                         """
@@ -226,7 +236,7 @@ WHERE id=? AND organizer_id=? AND version=?
     public boolean hasUnfinishedEvents(long organizerId) {
         return jdbc.queryForObject(
                         "SELECT count(*) FROM campus.events WHERE organizer_id=? AND"
-                                + " (status='DRAFT' OR ends_at>clock_timestamp())",
+                                + " status<>'CANCELLED' AND (status='DRAFT' OR ends_at>clock_timestamp())",
                         Integer.class,
                         organizerId)
                 > 0;

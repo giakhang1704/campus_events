@@ -23,6 +23,7 @@ class ScheduleConflictIT {
     private IEventService events;
     private IRegistrationService registrations;
     private AuthPrincipal organizer;
+    private final Map<Long,String> tokens=new HashMap<>();
     private long department, unit;
     private final OffsetDateTime start = OffsetDateTime.now(ZoneOffset.UTC).plusDays(2).withNano(0);
 
@@ -50,7 +51,8 @@ class ScheduleConflictIT {
         long id = jdbc.queryForObject("INSERT INTO campus.users(full_name,email,password_hash,role,organization_unit_id) VALUES('Schedule test',?,'unused',?,?) RETURNING id",
                 Long.class, suffix+"@example.test", role, role.equals("ORGANIZER")?unit:null);
         if(role.equals("STUDENT")) jdbc.update("INSERT INTO campus.student_profiles(user_id,student_code,department_id,study_year) VALUES(?,?,?,2)",id,suffix.substring(0,20).toUpperCase(Locale.ROOT),department);
-        long session = jdbc.queryForObject("INSERT INTO campus.auth_sessions(user_id,token_hash,auth_version,expires_at) VALUES(?,?,1,clock_timestamp()+interval '8 hours') RETURNING id",Long.class,id,suffix);
+        long session = jdbc.queryForObject("INSERT INTO campus.auth_sessions(user_id,token_hash,auth_version,expires_at) VALUES(?,?,1,clock_timestamp()+interval '8 hours') RETURNING id",Long.class,id,vn.edu.hcmut.campusevents.security.SessionTokenManager.digest(suffix));
+        tokens.put(id,suffix);
         return new AuthPrincipal(id,session,role,false);
     }
 
@@ -123,6 +125,94 @@ class ScheduleConflictIT {
                 ()->events.update(organizer,a.id(),change(a,start,start.plusHours(3),2))).code);
         assertEquals(a.endsAt().toInstant(),events.getOwned(organizer,a.id()).endsAt().toInstant());
         assertNotNull(events.update(organizer,a.id(),change(a,a.startsAt(),a.endsAt(),3)));
+    }
+
+    @Test void organizerCancellationCancelsAllAdmissionsAndNotifiesOnce() {
+        var student=account("STUDENT");var waiting=account("STUDENT");var a=event(0,1);
+        registrations.register(student,a.id());registrations.register(waiting,a.id());
+        var cancelled=events.cancel(organizer,a.id(),a.version());
+        assertEquals(EventStatus.CANCELLED,cancelled.status());
+        assertEquals(EventStatus.CANCELLED,events.getPublished(a.id()).status());
+        assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM campus.registrations WHERE event_id=? AND status<>'CANCELLED'",Integer.class,a.id()));
+        assertEquals(2,jdbc.queryForObject("SELECT count(*) FROM campus.email_outbox WHERE event_id=? AND kind='EVENT_CANCELLED'",Integer.class,a.id()));
+        assertEquals(2,jdbc.queryForObject("SELECT count(*) FROM campus.registration_history h JOIN campus.registrations r ON r.id=h.registration_id WHERE r.event_id=? AND h.action='CANCEL'",Integer.class,a.id()));
+        assertEquals(cancelled.version(),events.cancel(organizer,a.id(),a.version()).version());
+        assertEquals(2,jdbc.queryForObject("SELECT count(*) FROM campus.email_outbox WHERE event_id=? AND kind='EVENT_CANCELLED'",Integer.class,a.id()));
+        assertEquals(404,assertThrows(ApiException.class,()->registrations.register(student,a.id())).status);
+        assertEquals("EVENT_CANCELLED",assertThrows(ApiException.class,()->events.publish(organizer,a.id(),cancelled.version())).code);
+        assertEquals("EVENT_CANCELLED",assertThrows(ApiException.class,()->events.update(organizer,a.id(),change(cancelled,a.startsAt(),a.endsAt(),2))).code);
+        assertThrows(ApiException.class,()->app.getBean(IAttendanceService.class).open(organizer,a.id(),10));
+        assertEquals("REGISTERED",registrations.register(student,event(30,2).id()).registration().status());
+        assertFalse(events.listPublished("Schedule test",0,100).items().stream().anyMatch(e->e.id()==a.id()));
+        assertFalse(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM campus.email_outbox o JOIN campus.registrations r ON r.id=o.registration_id WHERE o.event_id=? AND o.kind='EVENT_CANCELLED' AND r.version<>(o.payload->>'registrationVersion')::int)",Boolean.class,a.id()));
+    }
+
+    @Test void cancellationRequiresOwnershipAndCurrentVersion() {
+        var a=event(0,2);var other=account("ORGANIZER");
+        assertEquals(404,assertThrows(ApiException.class,()->events.cancel(other,a.id(),a.version())).status);
+        assertEquals("VERSION_CONFLICT",assertThrows(ApiException.class,()->events.cancel(organizer,a.id(),a.version()+1)).code);
+        assertEquals(EventStatus.PUBLISHED,events.getOwned(organizer,a.id()).status());
+    }
+
+    @Test void sixHourDeadlineBlocksStudentCancellationOrganizerEditAndCancellation() {
+        var student=account("STUDENT");var a=event(0,2);
+        var registration=registrations.register(student,a.id()).registration();
+        jdbc.update("UPDATE campus.events SET registration_closes_at=clock_timestamp()+interval '1 hour',starts_at=clock_timestamp()+interval '5 hours',ends_at=clock_timestamp()+interval '7 hours' WHERE id=?",a.id());
+        assertEquals("CANCELLATION_CLOSED",assertThrows(ApiException.class,()->registrations.cancel(student,a.id(),registration.version())).code);
+        assertEquals("EVENT_CHANGE_CLOSED",assertThrows(ApiException.class,()->events.cancel(organizer,a.id(),a.version())).code);
+        assertEquals("EVENT_CHANGE_CLOSED",assertThrows(ApiException.class,()->events.update(organizer,a.id(),change(a,start.plusDays(1),start.plusDays(1).plusHours(1),2))).code);
+        assertEquals(EventStatus.PUBLISHED,events.getOwned(organizer,a.id()).status());
+    }
+
+    @Test void movingStartInsideSixHoursIsRejectedEvenWhenOriginalTimeIsFarAway() {
+        var a=event(0,2);
+        var begins=OffsetDateTime.now(ZoneOffset.UTC).plusHours(5);
+        assertEquals("EVENT_CHANGE_CLOSED",assertThrows(ApiException.class,()->events.update(organizer,a.id(),change(a,begins,begins.plusHours(1),2))).code);
+    }
+
+    @Test void notificationFailureRollsBackEventAndRegistrationCancellation() {
+        var a=event(0,2);var student=account("STUDENT");registrations.register(student,a.id());
+        jdbc.execute("CREATE FUNCTION campus.fail_cancel_mail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'cancel mail test'; END $$");
+        jdbc.execute("CREATE TRIGGER fail_cancel_mail BEFORE INSERT ON campus.email_outbox FOR EACH ROW WHEN(NEW.kind='EVENT_CANCELLED') EXECUTE FUNCTION campus.fail_cancel_mail()");
+        try { assertThrows(Exception.class,()->events.cancel(organizer,a.id(),a.version())); }
+        finally { jdbc.execute("DROP TRIGGER fail_cancel_mail ON campus.email_outbox");jdbc.execute("DROP FUNCTION campus.fail_cancel_mail()"); }
+        assertEquals(EventStatus.PUBLISHED,events.getOwned(organizer,a.id()).status());
+        assertEquals("REGISTERED",registrations.state(student,a.id()).registration().status());
+        assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM campus.email_outbox WHERE event_id=? AND kind='EVENT_CANCELLED'",Integer.class,a.id()));
+    }
+
+    @Test void concurrentCancellationAndRegistrationCannotLeaveActiveBooking() throws Exception {
+        var a=event(0,2);var student=account("STUDENT");
+        race(()->outcome(()->events.cancel(organizer,a.id(),a.version())),()->outcome(()->registrations.register(student,a.id())));
+        assertEquals(EventStatus.CANCELLED,events.getOwned(organizer,a.id()).status());
+        assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM campus.registrations WHERE event_id=? AND status IN ('REGISTERED','WAITLISTED')",Integer.class,a.id()));
+    }
+
+    private java.net.http.HttpResponse<String> cancelHttp(AuthPrincipal actor, Event event, int version, boolean csrf) throws Exception {
+        var client=java.net.http.HttpClient.newHttpClient();
+        String base="http://127.0.0.1:"+((org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext)app).getWebServer().getPort()+"/api";
+        String cookie="CAMPUS_SESSION="+tokens.get(actor.userId());
+        var builder=java.net.http.HttpRequest.newBuilder(java.net.URI.create(base+"/events/"+event.id()+"/cancel"));
+        if(csrf) {
+            var tokenResponse=client.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(base+"/auth/csrf")).header("Cookie",cookie).GET().build(),java.net.http.HttpResponse.BodyHandlers.ofString());
+            String token=new com.fasterxml.jackson.databind.ObjectMapper().readTree(tokenResponse.body()).path("token").asText();
+            cookie+="; XSRF-TOKEN="+token;
+            builder.header("X-XSRF-TOKEN",token);
+        }
+        return client.send(builder.header("Cookie",cookie).header("Content-Type","application/json")
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofString("{\"version\":"+version+"}")).build(),java.net.http.HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test void cancellationHttpEnforcesRoleOwnershipCsrfAndVersion() throws Exception {
+        var event=event(0,2);var student=account("STUDENT");var other=account("ORGANIZER");
+        assertEquals(403,cancelHttp(student,event,event.version(),true).statusCode());
+        assertEquals(404,cancelHttp(other,event,event.version(),true).statusCode());
+        assertEquals(403,cancelHttp(organizer,event,event.version(),false).statusCode());
+        assertEquals(409,cancelHttp(organizer,event,event.version()+1,true).statusCode());
+        var cancelled=cancelHttp(organizer,event,event.version(),true);
+        assertEquals(200,cancelled.statusCode(),cancelled.body());
+        assertTrue(cancelled.body().contains("CANCELLED"));
+        assertEquals(200,cancelHttp(organizer,event,event.version(),true).statusCode());
     }
 
     private List<String> race(Callable<String> a, Callable<String> b) throws Exception {

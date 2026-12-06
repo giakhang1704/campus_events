@@ -18,5 +18,7 @@ public interface IEventService {
 
     Event update(AuthPrincipal actor, long id, EventContent content);
 
+    Event cancel(AuthPrincipal actor, long id, int version);
+
     Event publish(AuthPrincipal actor, long id, int version);
 }

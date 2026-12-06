@@ -52,6 +52,15 @@ function endEvent(eventId) {
   assert.equal(result.status, 0, result.stderr);
 }
 
+// Preserve a cancelled historical PRESENT row for report exclusion; the public API
+// must reject cancellation inside six hours. SQL is confined to the private test DB.
+function cancelLegacyRegistration(registrationId) {
+  assert.ok(Number.isSafeInteger(registrationId) && registrationId > 0);
+  const sql = `UPDATE campus.registrations SET status='CANCELLED',cancelled_at=clock_timestamp(),version=version+1 WHERE id=${registrationId};`;
+  const result = spawnSync('docker', ['compose', '-p', project, '-f', 'compose.i3-test.yaml', 'exec', '-T', 'db', 'psql', '-U', 'campus_test', '-d', 'campus_i1_test', '-v', 'ON_ERROR_STOP=1', '-c', sql], { cwd: root, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+}
+
 (async () => {
   const browser = await chromium.launch({ channel: process.env.I3_UI_CHANNEL || 'msedge' });
   const errors = [];
@@ -82,7 +91,9 @@ function endEvent(eventId) {
     });
     const cancelled = await student('cancel', '=SUM(1,2) "Đã hủy"');
     await manual(cancelled);
-    await api(cancelled.context, 'POST', `/events/${event.id}/registration/cancel`, { version: cancelled.registration.version });
+    const deniedCancel = await api(cancelled.context, 'POST', `/events/${event.id}/registration/cancel`, { version: cancelled.registration.version }, 409);
+    assert.equal(deniedCancel.code, 'CANCELLATION_CLOSED');
+    cancelLegacyRegistration(cancelled.registration.id);
     const students = [];
     // Sequential registration fixes the row order and the FIFO position.
     for (let n = 0; n < 21; n++) students.push(await student(String(n).padStart(2, '0')));

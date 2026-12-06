@@ -29,6 +29,7 @@ public class EventServiceImpl implements IEventService {
     private final IAuthService auth;
     private final IWaitlistService waitlist;
     private final IEmailQueueService email;
+    private final vn.edu.hcmut.campusevents.repository.IRegistrationRepository registrations;
 
     public EventServiceImpl(
             IEventRepository events,
@@ -36,13 +37,15 @@ public class EventServiceImpl implements IEventService {
             IAuthService auth,
             ICatalogRepository catalogs,
             IWaitlistService waitlist,
-            IEmailQueueService email) {
+            IEmailQueueService email,
+            vn.edu.hcmut.campusevents.repository.IRegistrationRepository registrations) {
         this.events = events;
         this.rules = rules;
         this.auth = auth;
         this.catalogs = catalogs;
         this.waitlist = waitlist;
         this.email = email;
+        this.registrations = registrations;
     }
 
     // A single snapshot keeps event fields and the two eligibility collections consistent.
@@ -97,6 +100,8 @@ public class EventServiceImpl implements IEventService {
         Event before = owned(actor, id, true);
         auth.requireActiveOrganizer(actor);
         rules.requireVersion(before, content.version());
+        EventRules.requireChangeDeadline(before, java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC));
+        EventRules.requireSixHours(content.startsAt(), java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC));
         validate(content);
         content = rules.prepareTimes(before, content, java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC));
         rules.validateParticipantImpact(
@@ -122,10 +127,29 @@ public class EventServiceImpl implements IEventService {
         auth.requireActiveOrganizer(actor);
         rules.requireVersion(before, version);
         if (before.status() == EventStatus.PUBLISHED) return before;
+        if (before.status() == EventStatus.CANCELLED) throw new ApiException(409,"EVENT_CANCELLED","Sự kiện đã bị hủy.");
         validate(EventContent.from(before));
         var content = rules.prepareTimes(before, EventContent.from(before), java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC));
         if (!events.publish(before, content.registrationOpensAt())) throw versionConflict();
         return events.find(id, false).orElseThrow();
+    }
+
+    @Transactional
+    public Event cancel(AuthPrincipal actor, long id, int version) {
+        events.lockSchedules();
+        Event before = owned(actor, id, true);
+        auth.requireActiveOrganizer(actor);
+        if (before.status() == EventStatus.CANCELLED) return before;
+        rules.requireVersion(before, version);
+        EventRules.requireChangeDeadline(before, registrations.now());
+        if (!events.cancel(before)) throw new ApiException(409,"EVENT_CHANGE_CLOSED","Không thể hủy: đã quá hạn hoặc sự kiện vừa thay đổi. Vui lòng tải lại.");
+        Event after = events.find(id, false).orElseThrow();
+        for (var registration : registrations.activeRegistrations(id)) {
+            var cancelled = registrations.cancel(registration);
+            registrations.history(cancelled, actor.userId(), "CANCEL", registration.status(), "Organizer cancelled event");
+            email.eventCancelled(after, cancelled);
+        }
+        return after;
     }
 
     private Event owned(AuthPrincipal actor, long id, boolean lock) {

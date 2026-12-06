@@ -65,4 +65,13 @@ class EmailTemplateTest {
             assertTrue(content.html().contains("Hội trường B4"));
         }
     }
+    @Test void cancellationEmailDoesNotConfirmParticipationOrOfferCancellation() {
+        var content=template.render(message("EVENT_CANCELLED"),payload().put("registrationStatus","CANCELLED"));
+        assertTrue(content.subject().contains("hủy sự kiện"));
+        assertTrue(content.text().contains("không cần đến tham dự"));
+        assertTrue(content.text().contains("Đã hủy"));
+        assertFalse(content.text().contains("Bạn có thể hủy đăng ký"));
+        assertFalse(content.text().contains("Đăng ký chính thức"));
+    }
+
 }

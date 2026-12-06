@@ -33,4 +33,12 @@ class EventTimesTest {
                 c.registrationClosesAt(),c.startsAt(),c.endsAt().plusMinutes(5),c.capacity(),c.departmentIds(),c.studyYears(),c.version());
         assertThrows(ApiException.class, () -> rules.prepareTimes(before, changed, now));
     }
+    @org.junit.jupiter.api.Test
+    void changeDeadlineIsInclusiveAndCannotBeBypassedWithNewStartTime() {
+        var start = java.time.OffsetDateTime.parse("2030-01-01T12:00:00+07:00");
+        org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> EventRules.requireSixHours(start,start.minusHours(6)));
+        org.junit.jupiter.api.Assertions.assertThrows(vn.edu.hcmut.campusevents.exception.ApiException.class,
+                () -> EventRules.requireSixHours(start,start.minusHours(6).plusNanos(1)));
+    }
+
 }

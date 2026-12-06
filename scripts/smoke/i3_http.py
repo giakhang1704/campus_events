@@ -77,7 +77,12 @@ def main():
         return client.call('PUT',own(e,f"/{r['id']}"),dict(result=result,version=version,registrationVersion=r['version'] if registration_version is None else registration_version,reason=reason),expected=expected)
     def report(e,client=organizer,expected=200):return client.call('GET',f"/organizer/events/{e['id']}/report",expected=expected)
     def history(e,r):return organizer.call('GET',own(e,f"/{r['id']}/history"))['items']
-    def cancel(client,e,r):return client.call('POST',f"/events/{e['id']}/registration/cancel",dict(version=r['version']))
+    def cancel_legacy_fixture(client,e,r):
+        # Near-start cancellation is now forbidden. Preserve coverage of legacy attendance
+        # reset/exclusion using explicit private DB fixtures, never an allowed user action.
+        denied=client.call('POST',f"/events/{e['id']}/registration/cancel",dict(version=r['version']),expected=409)
+        assert denied['code']=='CANCELLATION_CLOSED'
+        sql(f"UPDATE campus.registrations SET status='CANCELLED',cancelled_at=clock_timestamp(),version=version+1 WHERE id={r['id']};")
 
     e=create(); regs=[register(c,e) for c in clients[:3]]
     assert [r['status'] for r in regs]==['REGISTERED','REGISTERED','WAITLISTED']
@@ -150,12 +155,15 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool: results=list(pool.map(lambda c:check(c,e,session2),copies))
     assert results[0]==results[1] and results[0]['version']==reset['version']+1
     assert len(history(e,regs[0]))==3
-    cancel(clients[0],e,regs[0])
+    cancel_legacy_fixture(clients[0],e,regs[0])
     again=register(clients[0],e)
     assert again['id']==regs[0]['id'] and again['status']=='WAITLISTED'
     assert sql(f"SELECT result||':'||method FROM campus.attendance WHERE registration_id={again['id']};")=='NOT_RECORDED:SYSTEM'
     body={k:e[k] for k in ('title','description','location','organizationUnitId','registrationOpensAt','registrationClosesAt','startsAt','endsAt','capacity','departmentIds','studyYears','version')}
-    e=organizer.call('PATCH',f"/events/{e['id']}",dict(body,capacity=3))
+    assert organizer.call('PATCH',f"/events/{e['id']}",dict(body,capacity=3),expected=409)['code']=='EVENT_CHANGE_CLOSED'
+    # Explicit legacy fixture for QR admission-version checks; normal edits are locked.
+    sql(f"UPDATE campus.events SET capacity=3,version=version+1 WHERE id={e['id']}; UPDATE campus.registrations SET status='REGISTERED',registered_at=clock_timestamp(),version=version+1 WHERE event_id={e['id']} AND status='WAITLISTED';")
+    e=organizer.call('GET',f"/events/{e['id']}")
     a_state=clients[0].call('GET',f"/events/{e['id']}/registration")['registration']
     current_a=clients[0].call('GET',f"/events/{e['id']}/attendance")['attendance']
     manual(organizer,e,a_state,'PRESENT',current_a['version'],registration_version=regs[0]['version'],expected=409)
@@ -203,13 +211,13 @@ def main():
     check(clients[3],fault,fs)
     assert len(history(fault,fr))==1
     # Release this student's booking before the later overlapping QR-expiry scenario.
-    cancel(clients[3],fault,fr)
+    cancel_legacy_fixture(clients[3],fault,fr)
     provisional=report(e)
     assert provisional['registeredCount']==3 and provisional['presentCount']==1 and provisional['notRecordedCount']==2
     assert provisional['attendanceRate']==33.3 and provisional['absentCount'] is None and not provisional['hasEnded']
     # Cancelled historical PRESENT must not contribute to the report denominator/numerator.
     manual(organizer,e,regs[1],'PRESENT',3)
-    cancel(clients[1],e,regs[1])
+    cancel_legacy_fixture(clients[1],e,regs[1])
     current=report(e)
     assert current['registeredCount']==2 and current['presentCount']==1 and current['cancelledCount']==1 and current['attendanceRate']==50.0
     sql(f"UPDATE campus.events SET registration_opens_at=clock_timestamp()-interval '3 hours',registration_closes_at=clock_timestamp()-interval '2 hours',starts_at=clock_timestamp()-interval '1 hour',ends_at=clock_timestamp()-interval '1 second' WHERE id={e['id']};")
@@ -251,7 +259,10 @@ def main():
     ar=register(clients[0],confirmation);br=register(clients[1],confirmation);cs=opening(confirmation)
     old=preview(clients[0],confirmation,cs)
     content={k:confirmation[k] for k in ('title','description','location','organizationUnitId','registrationOpensAt','registrationClosesAt','startsAt','endsAt','capacity','departmentIds','studyYears','version')}
-    confirmation=organizer.call('PATCH',f"/events/{confirmation['id']}",dict(content,location='Changed after scan'))
+    assert organizer.call('PATCH',f"/events/{confirmation['id']}",dict(content,location='Changed after scan'),expected=409)['code']=='EVENT_CHANGE_CLOSED'
+    # A private legacy/import fixture still verifies stale QR confirmations.
+    sql(f"UPDATE campus.events SET location='Changed after scan',version=version+1 WHERE id={confirmation['id']};")
+    confirmation=organizer.call('GET',f"/events/{confirmation['id']}")
     assert check(clients[0],confirmation,cs,409,eventVersion=old['eventVersion'])['code']=='CONFIRMATION_STALE'
     assert sql(f"SELECT count(*) FROM campus.attendance WHERE event_id={confirmation['id']};")=='0'
     check(clients[0],confirmation,cs)
@@ -260,7 +271,7 @@ def main():
     assert check(clients[0],confirmation,cs,409,attendanceVersion=old_recorded['attendanceVersion'])['code']=='CONFIRMATION_STALE'
     check(clients[0],confirmation,cs)
     old=preview(clients[1],confirmation,cs)
-    cancel(clients[1],confirmation,br);rejoined=register(clients[1],confirmation)
+    cancel_legacy_fixture(clients[1],confirmation,br);rejoined=register(clients[1],confirmation)
     assert rejoined['id']==br['id'] and rejoined['status']=='REGISTERED'
     assert check(clients[1],confirmation,cs,409,registrationVersion=old['registrationVersion'])['code']=='CONFIRMATION_STALE'
     check(clients[1],confirmation,cs)

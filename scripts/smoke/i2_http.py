@@ -51,7 +51,7 @@ def main():
         nonlocal event_number
         event_number += 1
         # Reused students need distinct event windows; overlap cases have dedicated tests.
-        offset = 4 * event_number
+        offset = 12 + 4 * event_number
         now = datetime.now(timezone(timedelta(hours=7)))
         body = dict(title=title+' '+suffix, description='I2 acceptance', location='Phòng A <BK>',
             organizationUnitId=unit, registrationOpensAt=(now-timedelta(days=1)).isoformat(),
@@ -189,7 +189,7 @@ def main():
     started = create('Started')
     reg = register(s[6],started)
     sql(f"UPDATE campus.events SET registration_opens_at=clock_timestamp()-interval '3 hours',registration_closes_at=clock_timestamp()-interval '2 hours',starts_at=clock_timestamp()-interval '1 hour' WHERE id={started['id']};")
-    assert cancel(s[6],started,reg,expected=409)['code']=='EVENT_STARTED'
+    assert cancel(s[6],started,reg,expected=409)['code']=='CANCELLATION_CLOSED'
     assert not state(s[6],started)['registrationOpen']
     started=organizer.call('GET',f"/events/{started['id']}")
     edit(started,capacity=3) # unchanged historical dates remain editable

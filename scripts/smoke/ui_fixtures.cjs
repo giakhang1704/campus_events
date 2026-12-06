@@ -34,7 +34,7 @@ async function createPublishedEvent(api, org, unitId, overrides = {}) {
   const draft = await api(org, 'POST', '/events', {
     description: 'Sự kiện kiểm thử giao diện tự động', location: 'Hội trường A', organizationUnitId: unitId,
     registrationOpensAt: inMinutes(-24 * 60), registrationClosesAt: inMinutes(60),
-    startsAt: inMinutes(120), endsAt: inMinutes(240), capacity: 1, departmentIds: [], studyYears: [],
+    startsAt: inMinutes(480), endsAt: inMinutes(600), capacity: 1, departmentIds: [], studyYears: [],
     ...overrides,
   });
   return api(org, 'POST', `/events/${draft.id}/publish`, { version: draft.version });

@@ -139,7 +139,7 @@ GET trạng thái trả `eventId,registration` (null nếu chưa đăng ký), `e
 - Trước khi nhận một người mới, đôn người chờ cũ hợp lệ theo `(waitlisted_at,id)`. Hủy hoặc sửa sự kiện (bao gồm tăng sức chứa) cũng chạy đôn chờ trước khi commit.
 - Đôn chờ tiếp tục sau giờ đóng đăng ký **đến trước starts_at**. Không nhận đăng ký mới sau giờ đóng. Không đôn kể từ starts_at.
 - Người chờ không đủ điều kiện được bỏ qua, ghi SKIP có lý do, vẫn giữ WAITLISTED. Nếu hợp lệ trở lại, timestamp cũ được dùng ở lần xử lý tiếp theo. Không triển khai quy trình riêng khóa/mở tài khoản hay tác vụ tự quét khi hồ sơ đổi; lần xử lý tiếp theo do đăng ký/hủy/sửa sự kiện kích hoạt. Luồng thông thường không cần Admin tham gia.
-- Hủy REGISTERED/WAITLISTED trước starts_at, kể cả đã đóng đăng ký. `version` cũ trả 409; hủy lại khi đã CANCELLED trả 200 hiện trạng, không ghi lặp history/đôn/email. Tương tự, đăng ký lại khi còn active trả 200, kể cả đã đóng đăng ký.
+- Hủy REGISTERED/WAITLISTED chậm nhất 6 giờ trước starts_at, kể cả đã đóng đăng ký. `version` cũ trả 409; hủy lại khi đã CANCELLED trả 200 hiện trạng, không ghi lặp history/đôn/email. Tương tự, đăng ký lại khi còn active trả 200, kể cả đã đóng đăng ký.
 - CANCELLED → đăng ký lại chỉ trong cửa sổ đăng ký và khi đủ điều kiện. Tái sử dụng id, tăng version, ưu tiên chờ mới. Trigger database giữ snapshot điểm danh cũ, reset NOT_RECORDED/SYSTEM và ghi attendance_history + REREGISTER một lần, cùng transaction. Hủy chỉ giữ bằng chứng cũ; không tự reset.
 - Tăng sức chứa đôn tối đa số chỗ còn thiếu. Sửa dùng event.version của I1; không giảm dưới số REGISTERED. Chưa cho đổi khoa/năm khi còn REGISTERED. Đổi địa điểm hoặc thời gian mở/đóng/bắt đầu/kết thúc tạo thông báo; sửa mô tả/tiêu đề/sức chứa đơn thuần không tạo EVENT_CHANGED.
 
@@ -201,7 +201,7 @@ Không đưa key vào frontend/Git, không in toàn bộ `.env` hoặc `docker c
 | 404 EVENT_NOT_FOUND | Không có sự kiện PUBLISHED hoặc ngoài phạm vi Organizer |
 | 404 REGISTRATION_NOT_FOUND | Chưa có đăng ký để hủy |
 | 409 REGISTRATION_CLOSED | Chưa mở/đã đóng đăng ký |
-| 409 EVENT_STARTED | Đã bắt đầu, không thể hủy |
+| 409 CANCELLATION_CLOSED | Còn dưới 6 giờ, không thể hủy đăng ký |
 | 409 VERSION_CONFLICT | Đăng ký/sự kiện đã thay đổi |
 | 409 CAPACITY_BELOW_REGISTERED / REGISTERED_ELIGIBILITY_CHANGE | Sửa sự kiện ảnh hưởng đăng ký hiện hành |
 | 503 SERVICE_UNAVAILABLE | Lỗi dữ liệu; transaction không ghi một phần |

@@ -78,4 +78,10 @@ public class EventController {
             @Valid @RequestBody PublishEventRequest request) {
         return EventMapper.toResponse(events.publish(actor, id, request.version()));
     }
+    @PostMapping("/events/{id}/cancel")
+    public EventResponse cancel(@AuthenticationPrincipal AuthPrincipal actor,
+            @PathVariable @Positive long id, @Valid @RequestBody PublishEventRequest request) {
+        return EventMapper.toResponse(events.cancel(actor,id,request.version()));
+    }
+
 }

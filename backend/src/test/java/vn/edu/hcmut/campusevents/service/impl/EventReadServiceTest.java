@@ -37,7 +37,7 @@ class EventReadServiceTest {
                         auth,
                         catalogs,
                         mock(IWaitlistService.class),
-                        mock(IEmailQueueService.class));
+                        mock(IEmailQueueService.class), mock(vn.edu.hcmut.campusevents.repository.IRegistrationRepository.class));
     }
 
     @Test

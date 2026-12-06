@@ -100,7 +100,8 @@ RETURNING *
                 """
 SELECT EXISTS(SELECT 1 FROM campus.email_outbox o JOIN campus.registrations r ON r.id=o.registration_id
     WHERE o.id=? AND r.version=(o.payload->>'registrationVersion')::integer
-    AND ((o.kind='EVENT_CHANGED' AND r.status IN ('REGISTERED','WAITLISTED'))
+    AND ((o.kind='EVENT_CANCELLED' AND r.status='CANCELLED' AND EXISTS(SELECT 1 FROM campus.events e WHERE e.id=r.event_id AND e.status='CANCELLED'))
+        OR (o.kind='EVENT_CHANGED' AND r.status IN ('REGISTERED','WAITLISTED'))
         OR (o.kind IN ('REGISTRATION_CONFIRMED','WAITLIST_PROMOTED') AND r.status='REGISTERED')))
 """,
                 Boolean.class,

@@ -14,6 +14,17 @@ import java.time.OffsetDateTime;
 /** Pure business rules, independent of HTTP and database access. */
 @Component
 public class EventRules {
+    public static void requireChangeDeadline(Event event, OffsetDateTime now) {
+        if (event.status() == vn.edu.hcmut.campusevents.model.EventStatus.CANCELLED)
+            throw new ApiException(409, "EVENT_CANCELLED", "Sự kiện đã bị hủy.");
+        requireSixHours(event.startsAt(), now);
+    }
+
+    public static void requireSixHours(OffsetDateTime startsAt, OffsetDateTime now) {
+        if (now.isAfter(startsAt.minusHours(6)))
+            throw new ApiException(409, "EVENT_CHANGE_CLOSED", "Chỉ được sửa hoặc hủy chậm nhất 6 giờ trước khi sự kiện bắt đầu.");
+    }
+
     /** Drafts open now when their chosen opening has passed; published history stays unchanged. */
     public EventContent prepareTimes(Event before, EventContent content, OffsetDateTime now) {
         boolean draft = before == null || before.status() == vn.edu.hcmut.campusevents.model.EventStatus.DRAFT;

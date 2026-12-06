@@ -45,6 +45,12 @@ public class EmailQueueServiceImpl implements IEmailQueueService {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
+    public void eventCancelled(Event event, Registration registration) {
+        registration(event, registration, "EVENT_CANCELLED");
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public void eventChanged(Event before, Event after) {
         for (Registration r : registrations.activeRegistrations(after.id())) {
             var p = payload(after, r);

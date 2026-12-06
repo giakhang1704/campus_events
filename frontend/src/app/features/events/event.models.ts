@@ -1,4 +1,4 @@
-export type EventStatus = 'DRAFT' | 'PUBLISHED';
+export type EventStatus = 'DRAFT' | 'PUBLISHED' | 'CANCELLED';
 
 export interface EventContent {
   title: string;

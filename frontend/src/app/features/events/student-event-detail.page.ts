@@ -73,7 +73,9 @@ import { RegistrationPanelComponent } from '../registrations/registration-panel.
           <div class="info-row"><span>Nhận đăng ký</span><b>{{ stamp(e.registrationOpensAt) }}<br />đến {{ stamp(e.registrationClosesAt) }}</b></div>
           <div class="info-row"><span>Đối tượng</span><b>{{ audience() }}</b></div>
 
-          @if (isStudent()) {
+          @if (e.status === 'CANCELLED') {
+            <p class="notice warn" role="status">Sự kiện đã bị người tổ chức hủy. Các lượt đăng ký đã được hủy; bạn không cần đến tham dự.</p>
+          } @else if (isStudent()) {
             <app-registration-panel [event]="e" />
           } @else {
             <p class="small-text muted gap-top">Chỉ sinh viên có thể đăng ký.</p>

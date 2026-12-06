@@ -43,6 +43,19 @@
     </section>
   }
 
+  @if (cancelling(); as event) {
+    <section class="panel" aria-labelledby="cancel-event-heading">
+      <h2 id="cancel-event-heading">Xác nhận hủy sự kiện</h2>
+      <h3>{{ event.title }}</h3>
+      <p>Sự kiện sẽ ngừng nhận đăng ký. Các lượt đăng ký và danh sách chờ sẽ được hủy; dữ liệu lịch sử được giữ lại. Không thể khôi phục sự kiện đã hủy.</p>
+      <div class="actions">
+        <button type="button" class="secondary" [disabled]="busy()" (click)="cancelling.set(null)">Giữ sự kiện</button>
+        <button type="button" class="danger" [disabled]="busy() || !canModify(event)" (click)="cancelEvent()">Xác nhận hủy sự kiện</button>
+      </div>
+    </section>
+  }
+
+  <p class="small-text muted">Chỉ được chỉnh sửa hoặc hủy chậm nhất 6 giờ trước khi sự kiện bắt đầu.</p>
   <section class="panel event-list" [attr.aria-busy]="listLoading()">
     @if (listLoading()) {
       <span class="sr-only" role="status">Đang tải sự kiện…</span>
@@ -80,14 +93,18 @@
                 <td class="ev-date" role="cell"><span class="nowrap">{{ longDate(event.startsAt) }}</span> · <span class="nowrap">{{ time(event.startsAt) }}</span></td>
                 <td class="ev-actions" role="cell">
                   <div class="row-actions">
-                    <button type="button" class="small" [disabled]="busy() || !catalogsReady()"
-                      (click)="publishing.set(null); edit(event)"><app-icon name="pencil" /> Chỉnh sửa</button>
+                    <button type="button" class="small" [disabled]="busy() || !catalogsReady() || !canModify(event)"
+                      (click)="publishing.set(null); cancelling.set(null); edit(event)"><app-icon name="pencil" /> Chỉnh sửa</button>
+                    @if (event.status !== 'CANCELLED') {
+                      <button type="button" class="small danger" [disabled]="busy() || !canModify(event)"
+                        (click)="publishing.set(null); cancelling.set(event); message.set('')">Hủy sự kiện</button>
+                    }
                     @if (event.status === 'PUBLISHED') {
                       <a class="button small" [routerLink]="['/participants']" [queryParams]="{ event: event.id }"><app-icon name="users" /> Người tham gia</a>
                     }
                     @if (event.status === 'DRAFT') {
                       <button type="button" class="small primary" [disabled]="busy() || !catalogsReady()"
-                        (click)="publishing.set(event); message.set('')">Công bố</button>
+                        (click)="cancelling.set(null); publishing.set(event); message.set('')">Công bố</button>
                     }
                   </div>
                 </td>
